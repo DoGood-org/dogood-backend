@@ -10,6 +10,7 @@ import {
   ApiBadRequestResponse,
   ApiExtraModels,
   ApiForbiddenResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiUnauthorizedResponse,
   getSchemaPath,
@@ -60,6 +61,12 @@ export class AdminUserControllerV1 {
       'Not a site admin (code `FORBIDDEN`, "Forbidden: Admin access required"), ' +
       'email not verified (`AUTH_EMAIL_NOT_VERIFIED`), or the account is banned ' +
       '(`USER_WAS_BANNED` with `bannedUser`; the auth cookies are cleared).',
+  })
+  @ApiNotFoundResponse({
+    type: V1ErrorResponseDto,
+    description:
+      'The `accessToken` is valid but its user no longer exists or was deleted ' +
+      '(code `USER_NOT_FOUND`, "User not found").',
   })
   async getAdminUsers(
     @Query() query: GetAdminUsersRequestDtoV1,
