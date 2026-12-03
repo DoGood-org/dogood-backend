@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { SuccessCode } from '@shared/constants/api-codes';
 import {
+  AdminUserRowV1,
+  AdminUsersResponseV1,
+  AdminUserV1,
   FullUserOrganizationV1,
   FullUserRowV1,
   FullUserV1,
@@ -167,6 +170,43 @@ export class UserMapperV1 {
 
     // NOTE: `||` is the legacy formatter: an empty avatar becomes null too.
     return { id, name, avatar: userProfile?.avatar || null };
+  }
+
+  toAdminUsersResponse(
+    rows: AdminUserRowV1[],
+    total: number,
+    page: number,
+    limit: number,
+  ): AdminUsersResponseV1 {
+    const totalPages = Math.ceil(total / limit);
+
+    return {
+      ...this.toUserResponse(
+        { users: rows.map((row) => this.toAdminUser(row)) },
+        SuccessCode.USER_DATA_RETRIEVED,
+      ),
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1,
+      },
+    };
+  }
+
+  toAdminUser(row: AdminUserRowV1): AdminUserV1 {
+    const { id, name, email, role, createdAt, userProfile } = row;
+
+    return {
+      id,
+      name,
+      email,
+      role,
+      avatar: userProfile?.avatar || null,
+      createdAt,
+    };
   }
 
   toUserProfile(row: UserProfileRowV1 | null): UserProfileV1 | null {
