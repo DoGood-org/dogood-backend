@@ -19,6 +19,7 @@ import { ChatModule } from 'src/chat/chat.module';
 import { PostModule } from 'src/post/post.module';
 import { HealthModule } from 'src/health/health.module';
 import { RealtimeModule } from 'src/realtime/realtime.module';
+import { ReportModule } from 'src/report/report.module';
 import { AuthGuard } from '@shared/guards/auth.guard';
 import { SharedModule } from '@shared/shared.module';
 
@@ -40,6 +41,7 @@ import { SharedModule } from '@shared/shared.module';
     PostModule,
     HealthModule,
     RealtimeModule,
+    ReportModule,
     // NOTE: no global `ThrottlerGuard`; each throttler here is applied only by its own guard on its routes.
     ThrottlerModule.forRoot([TASK_CREATE_THROTTLER_V1]),
     ConfigModule.forRoot({
