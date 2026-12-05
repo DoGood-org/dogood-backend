@@ -93,6 +93,18 @@ enum HostType {
   ORGANIZATION
 }
 
+enum UserReportStatus {
+  PENDING
+  REVIEWED
+  RESOLVED
+}
+
+enum UserReportReason {
+  ADULT_CONTENT_PHOTO
+  INAPPROPRIATE_NICKNAME
+  PROFANE_DESCRIPTION
+}
+
 enum SupportMessageStatus {
   NEW
   IN_PROGRESS
@@ -223,6 +235,23 @@ model Post {
   updatedAt  DateTime @updatedAt
 }
 
+model UserReport {
+  id           String           @id @default(uuid())
+  authorUserId String
+  targetUserId String
+  status       UserReportStatus @default(PENDING)
+  reason       UserReportReason
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  deletedAt    DateTime?
+
+  authorUser User @relation("UserReportAuthor", fields: [authorUserId], references: [id], onDelete: Cascade)
+  targetUser User @relation("UserReportTarget", fields: [targetUserId], references: [id], onDelete: Cascade)
+
+  @@index([authorUserId])
+  @@index([targetUserId])
+}
+
 model SupportMessage {
   id        String               @id @default(uuid())
   userId    String?
@@ -294,6 +323,8 @@ model User {
   reviewsReceived            UserReview[]              @relation("UserReviewTarget")
   notifications              Notification[]            @relation("UserNotification")
   supportMessages            SupportMessage[]
+  reportsWritten             UserReport[]              @relation("UserReportAuthor")
+  reportsReceived            UserReport[]              @relation("UserReportTarget")
   contacts                   Contact[]
   organizations              UserOrganization[]
   taskParticipations         TaskParticipant[]
@@ -394,7 +425,7 @@ model TaskLocation {
   name       String?
   latitude   Float?
   longitude  Float?
-  geo        Unsupported("geography(Point, 4326)")?
+  geo        Unsupported("geography(Point, 4326)")? @default(dbgenerated("\nCASE\n    WHEN ((latitude IS NOT NULL) AND (longitude IS NOT NULL)) THEN (st_setsrid(st_makepoint(longitude, latitude), 4326))::geography\n    ELSE NULL::geography\nEND"))
   task       Task                                   @relation(fields: [taskId], references: [id], onDelete: Cascade)
   location   Location                               @relation(fields: [locationId], references: [id], onDelete: Restrict)
   createdAt  DateTime                               @default(now())
