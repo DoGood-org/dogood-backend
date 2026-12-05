@@ -11,7 +11,10 @@ import {
 const adminReportUserSchemaV1 = z.object({
   id: z.string(),
   name: z.string(),
-  avatar: z.string().nullable(),
+  avatar: z
+    .string()
+    .nullable()
+    .describe('Profile avatar URL; null when the user has none.'),
 });
 
 const adminReportUserDetailsSchemaV1 = adminReportUserSchemaV1.extend({
@@ -25,11 +28,13 @@ const adminUserReportsResponseSchemaV1 = z.object({
     reports: z.array(
       z.object({
         id: z.string(),
-        reportedUser: adminReportUserSchemaV1,
-        reportedBy: adminReportUserSchemaV1,
+        reportedUser: adminReportUserSchemaV1.describe('The reported user.'),
+        reportedBy: adminReportUserSchemaV1.describe(
+          'The author of the report.',
+        ),
         reason: z.enum(UserReportReason),
         status: z.enum(UserReportStatus),
-        date: z.iso.datetime(),
+        date: z.iso.datetime().describe('When the report was created.'),
       }),
     ),
   }),
@@ -43,26 +48,37 @@ const adminUserReportsResponseSchemaV1 = z.object({
   }),
 });
 
-const adminUserReportResponseSchemaV1 = z.object({
+const adminUserReportSchemaV1 = z.object({
+  id: z.string(),
+  reportedUser: adminReportUserDetailsSchemaV1.describe('The reported user.'),
+  reportedBy: adminReportUserDetailsSchemaV1.describe(
+    'The author of the report.',
+  ),
+  reason: z.enum(UserReportReason),
+  status: z.enum(UserReportStatus),
+  date: z.iso.datetime().describe('When the report was created.'),
+});
+
+const getAdminUserReportResponseSchemaV1 = z.object({
   status: z.literal('success'),
-  code: z.enum([
-    SuccessCode.USER_REPORT_RETRIEVED,
-    SuccessCode.USER_REPORT_STATUS_UPDATED,
-  ]),
-  data: z.object({
-    id: z.string(),
-    reportedUser: adminReportUserDetailsSchemaV1,
-    reportedBy: adminReportUserDetailsSchemaV1,
-    reason: z.enum(UserReportReason),
-    status: z.enum(UserReportStatus),
-    date: z.iso.datetime(),
-  }),
+  code: z.literal(SuccessCode.USER_REPORT_RETRIEVED),
+  data: adminUserReportSchemaV1,
+});
+
+const updateAdminUserReportStatusResponseSchemaV1 = z.object({
+  status: z.literal('success'),
+  code: z.literal(SuccessCode.USER_REPORT_STATUS_UPDATED),
+  data: adminUserReportSchemaV1,
 });
 
 export class AdminUserReportsResponseDtoV1
   extends createZodDto(adminUserReportsResponseSchemaV1)
   implements JsonSerialized<AdminUserReportsResponseV1> {}
 
-export class AdminUserReportResponseDtoV1
-  extends createZodDto(adminUserReportResponseSchemaV1)
+export class GetAdminUserReportResponseDtoV1
+  extends createZodDto(getAdminUserReportResponseSchemaV1)
+  implements JsonSerialized<AdminUserReportResponseV1> {}
+
+export class UpdateAdminUserReportStatusResponseDtoV1
+  extends createZodDto(updateAdminUserReportStatusResponseSchemaV1)
   implements JsonSerialized<AdminUserReportResponseV1> {}

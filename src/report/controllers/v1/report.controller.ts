@@ -32,7 +32,12 @@ export class ReportControllerV1 {
 
   @Post('users')
   @HttpCode(HttpStatus.CREATED)
-  @ApiCreatedResponse({ type: UserReportResponseDtoV1 })
+  @ApiCreatedResponse({
+    type: UserReportResponseDtoV1,
+    description:
+      'The stored report. The author is always the logged-in user and a new report is always `PENDING`; ' +
+      'any `authorUserId`, `status` or `id` in the body is ignored.',
+  })
   @ApiBadRequestResponse({
     schema: {
       oneOf: [
