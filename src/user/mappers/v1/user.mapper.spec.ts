@@ -450,6 +450,55 @@ describe('UserMapperV1', () => {
       ).toEqual(['status', 'code', 'message', 'data']);
     });
 
+    it('should build admin users pagination for a single short page', () => {
+      expect(mapper.toAdminUsersResponse([], 3, 1, 20)).toEqual({
+        status: 'success',
+        code: SuccessCode.USER_DATA_RETRIEVED,
+        data: { users: [] },
+        pagination: {
+          total: 3,
+          page: 1,
+          limit: 20,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
+      });
+    });
+
+    it('should report a page past the end with no next page', () => {
+      expect(mapper.toAdminUsersResponse([], 40, 5, 20).pagination).toEqual({
+        total: 40,
+        page: 5,
+        limit: 20,
+        totalPages: 2,
+        hasNextPage: false,
+        hasPreviousPage: true,
+      });
+    });
+
+    it('should turn an empty admin avatar into null', () => {
+      const createdAt = new Date('2026-11-01T10:00:00.000Z');
+
+      expect(
+        mapper.toAdminUser({
+          id: 'u1',
+          name: 'Ann',
+          email: 'ann@mail.com',
+          role: SiteRole.USER,
+          createdAt,
+          userProfile: { avatar: '' },
+        }),
+      ).toEqual({
+        id: 'u1',
+        name: 'Ann',
+        email: 'ann@mail.com',
+        role: SiteRole.USER,
+        avatar: null,
+        createdAt,
+      });
+    });
+
     it('should build the delete envelope without data', () => {
       expect(mapper.toUserDeletedResponse()).toEqual({
         status: 'success',

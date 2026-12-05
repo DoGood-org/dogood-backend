@@ -1,5 +1,6 @@
 import {
   BlockType,
+  Prisma,
   CategoryType,
   Gender,
   MembershipStatus,
@@ -17,6 +18,12 @@ export enum UserReviewTargetTypeV1 {
   ORGANIZATION = 'ORGANIZATION',
   TASK = 'TASK',
   PLATFORM = 'PLATFORM',
+}
+
+export enum AdminUserSortFieldV1 {
+  NAME = 'name',
+  EMAIL = 'email',
+  CREATED_AT = 'createdAt',
 }
 
 // ---------- request data ----------
@@ -45,6 +52,18 @@ export interface UpdateUserSettingsDataV1 {
 
 export interface SearchUsersByNameDataV1 {
   name?: string;
+}
+
+export interface AdminUsersParamsV1 {
+  name?: string;
+  email?: string;
+  role?: SiteRole;
+  registeredFrom?: Date;
+  registeredTo?: Date;
+  sort?: AdminUserSortFieldV1;
+  sortDirection?: Prisma.SortOrder;
+  page?: number;
+  limit?: number;
 }
 
 // ---------- prisma rows ----------
@@ -190,6 +209,15 @@ export interface UserNameRowV1 {
   userProfile: { avatar: string | null } | null;
 }
 
+export interface AdminUserRowV1 {
+  id: string;
+  name: string;
+  email: string;
+  role: SiteRole;
+  createdAt: Date;
+  userProfile: { avatar: string | null } | null;
+}
+
 // ---------- legacy response shapes ----------
 
 export interface UserProfileV1 {
@@ -323,6 +351,30 @@ export interface UserNameV1 {
   id: string;
   name: string;
   avatar: string | null;
+}
+
+export interface AdminUserV1 {
+  id: string;
+  name: string;
+  email: string;
+  role: SiteRole;
+  avatar: string | null;
+  createdAt: Date;
+}
+
+export interface AdminUsersPaginationV1 {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}
+
+export interface AdminUsersResponseV1 extends UserResponseV1<{
+  users: AdminUserV1[];
+}> {
+  pagination: AdminUsersPaginationV1;
 }
 
 export interface UserResponseV1<T> {

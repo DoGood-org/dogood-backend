@@ -31,6 +31,12 @@ overrides:
   brace-expansion@5: 5.0.12
   # @nestjs/swagger. GHSA-r3ph-w7gj-g6xm
   js-yaml@5: 5.4.1
+  # eslint > cross-spawn. GHSA-ghv9-86vm-4v8m
+  cross-spawn@7: 7.1.2
+  # socket.io > engine.io. GHSA-v775-f652-7rv6
+  engine.io@6: 6.6.13
+  # socket.io > engine.io > ws. GHSA-37g9-w4hg-h9qr
+  ws@8: 8.23.1
   # NOTE: not overridden, no request data reaches them:
   # - minimatch@3/@10 (GHSA-g3hv-75wg-m249) — @nestjs/cli, typescript-eslint; glob@13
   #   (GHSA-3g3m-2fjr-6pw4) — @nestjs/cli. Dev/build tooling over our own globs. Fixed only in
