@@ -7,7 +7,7 @@ const ICONS = {
 };
 const FAILED = new Set(['failure', 'timed_out']);
 const MAX_LOG_BYTES = 1000000;
-const IMAGE_JOBS = ['build-scan', 'push'];
+const IMAGE_JOBS = ['Run Image Security scans', 'push'];
 
 function parseSections(log) {
   const sections = [];
