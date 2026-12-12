@@ -40,7 +40,7 @@ export class AdminUserControllerV1 {
   @ApiBadRequestResponse({
     type: ValidationErrorResponseDto,
     description:
-      'Invalid query: limit outside 1..20, page < 1, unknown role / sort / sortDirection, ' +
+      'Invalid query: limit outside 1..20, page < 1, unknown role / status / sort / sortDirection, ' +
       'a registration date that is not ISO, an empty name / email. ' +
       '`errors[].path[0]` names the field.',
   })

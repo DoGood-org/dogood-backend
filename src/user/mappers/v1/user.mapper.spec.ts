@@ -477,7 +477,7 @@ describe('UserMapperV1', () => {
       });
     });
 
-    it('should turn an empty admin avatar into null', () => {
+    it('should pass the admin user status through and turn an empty avatar into null', () => {
       const createdAt = new Date('2026-11-01T10:00:00.000Z');
 
       expect(
@@ -486,6 +486,7 @@ describe('UserMapperV1', () => {
           name: 'Ann',
           email: 'ann@mail.com',
           role: SiteRole.USER,
+          status: UserStatus.BANNED,
           createdAt,
           userProfile: { avatar: '' },
         }),
@@ -494,6 +495,7 @@ describe('UserMapperV1', () => {
         name: 'Ann',
         email: 'ann@mail.com',
         role: SiteRole.USER,
+        status: UserStatus.BANNED,
         avatar: null,
         createdAt,
       });

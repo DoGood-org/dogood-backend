@@ -1,4 +1,4 @@
-import { Prisma, SiteRole } from '@prisma/client';
+import { Prisma, SiteRole, UserStatus } from '@prisma/client';
 import { PrismaService } from '@database/prisma.service';
 import { SuccessCode } from '@shared/constants/api-codes';
 import { AdminUserSortFieldV1 } from 'src/user/interfaces/user';
@@ -39,6 +39,7 @@ describe('AdminUserServiceV1', () => {
         name: undefined,
         email: undefined,
         role: undefined,
+        status: undefined,
         createdAt: { gte: undefined, lte: undefined },
       };
 
@@ -60,6 +61,7 @@ describe('AdminUserServiceV1', () => {
           name: true,
           email: true,
           role: true,
+          status: true,
           createdAt: true,
           userProfile: { select: { avatar: true } },
         },
@@ -87,6 +89,7 @@ describe('AdminUserServiceV1', () => {
         name: { contains: 'ann', mode: Prisma.QueryMode.insensitive },
         email: { contains: '@mail', mode: Prisma.QueryMode.insensitive },
         role: SiteRole.ADMIN,
+        status: UserStatus.BANNED,
         createdAt: { gte: registeredFrom, lte: registeredTo },
       };
       mockPage(0, []);
@@ -95,6 +98,7 @@ describe('AdminUserServiceV1', () => {
         name: 'ann',
         email: '@mail',
         role: SiteRole.ADMIN,
+        status: UserStatus.BANNED,
         registeredFrom,
         registeredTo,
         sort: AdminUserSortFieldV1.NAME,
@@ -117,6 +121,40 @@ describe('AdminUserServiceV1', () => {
       );
     });
 
+    it('should filter by status alone', async () => {
+      const where = {
+        deletedAt: null,
+        name: undefined,
+        email: undefined,
+        role: undefined,
+        status: UserStatus.ACTIVE,
+        createdAt: { gte: undefined, lte: undefined },
+      };
+      mockPage(0, []);
+
+      await service.getAdminUsers({ status: UserStatus.ACTIVE });
+
+      expect(prisma.user.count).toHaveBeenCalledWith({ where });
+      expect(prisma.user.findMany).toHaveBeenCalledWith({
+        where,
+        orderBy: [
+          { createdAt: Prisma.SortOrder.desc },
+          { id: Prisma.SortOrder.asc },
+        ],
+        skip: 0,
+        take: 20,
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          status: true,
+          createdAt: true,
+          userProfile: { select: { avatar: true } },
+        },
+      });
+    });
+
     it('should map rows and build pagination for a middle page', async () => {
       mockPage(45, [
         {
@@ -124,6 +162,7 @@ describe('AdminUserServiceV1', () => {
           name: 'Ann',
           email: 'ann@mail.com',
           role: SiteRole.USER,
+          status: UserStatus.ACTIVE,
           createdAt,
           userProfile: { avatar: 'https://img/ann.png' },
         },
@@ -132,6 +171,7 @@ describe('AdminUserServiceV1', () => {
           name: 'Bob',
           email: 'bob@mail.com',
           role: SiteRole.ADMIN,
+          status: UserStatus.BANNED,
           createdAt,
           userProfile: null,
         },
@@ -145,6 +185,7 @@ describe('AdminUserServiceV1', () => {
           name: 'Ann',
           email: 'ann@mail.com',
           role: SiteRole.USER,
+          status: UserStatus.ACTIVE,
           avatar: 'https://img/ann.png',
           createdAt,
         },
@@ -153,6 +194,7 @@ describe('AdminUserServiceV1', () => {
           name: 'Bob',
           email: 'bob@mail.com',
           role: SiteRole.ADMIN,
+          status: UserStatus.BANNED,
           avatar: null,
           createdAt,
         },

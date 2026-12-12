@@ -1,4 +1,4 @@
-import { Prisma, SiteRole } from '@prisma/client';
+import { Prisma, SiteRole, UserStatus } from '@prisma/client';
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import {
@@ -18,6 +18,12 @@ export const getAdminUsersRequestSchemaV1 = z.object({
   name: z.string().trim().min(1).optional(),
   email: z.string().trim().min(1).optional(),
   role: z.enum(SiteRole).optional(),
+  // NOTE: case-insensitive like the `status` filter of `reviews/admin/all`.
+  status: z
+    .enum(['active', 'banned', UserStatus.ACTIVE, UserStatus.BANNED])
+    .transform((status) => status.toUpperCase())
+    .pipe(z.enum(UserStatus))
+    .optional(),
   registeredFrom: isoDateOrDateTimeSchema
     .transform((value) => new Date(value))
     .optional(),

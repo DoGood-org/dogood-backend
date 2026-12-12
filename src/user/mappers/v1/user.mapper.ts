@@ -197,13 +197,14 @@ export class UserMapperV1 {
   }
 
   toAdminUser(row: AdminUserRowV1): AdminUserV1 {
-    const { id, name, email, role, createdAt, userProfile } = row;
+    const { id, name, email, role, status, createdAt, userProfile } = row;
 
     return {
       id,
       name,
       email,
       role,
+      status,
       avatar: userProfile?.avatar || null,
       createdAt,
     };
