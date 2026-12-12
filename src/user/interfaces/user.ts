@@ -58,6 +58,7 @@ export interface AdminUsersParamsV1 {
   name?: string;
   email?: string;
   role?: SiteRole;
+  status?: UserStatus;
   registeredFrom?: Date;
   registeredTo?: Date;
   sort?: AdminUserSortFieldV1;
@@ -214,6 +215,7 @@ export interface AdminUserRowV1 {
   name: string;
   email: string;
   role: SiteRole;
+  status: UserStatus;
   createdAt: Date;
   userProfile: { avatar: string | null } | null;
 }
@@ -358,6 +360,7 @@ export interface AdminUserV1 {
   name: string;
   email: string;
   role: SiteRole;
+  status: UserStatus;
   avatar: string | null;
   createdAt: Date;
 }

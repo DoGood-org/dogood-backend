@@ -19,7 +19,13 @@ const isoDateOrDateTimeSchema = z.union([
 // A bare date in `finishTo` covers the whole UTC day, so `startFrom=finishTo=<day>` finds that day.
 export const getAdminReviewsRequestSchemaV1 = z
   .object({
-    type: z.enum(AdminReviewTypeV1).optional(),
+    type: z
+      .enum(AdminReviewTypeV1)
+      .optional()
+      .describe(
+        'Which table to read. Omitted — all four (user, organization, task and platform reviews), ' +
+          'newest first; task reviews come only this way.',
+      ),
     status: z
       .enum([
         'pending',
@@ -31,12 +37,28 @@ export const getAdminReviewsRequestSchemaV1 = z
       ])
       .transform((status) => status.toUpperCase())
       .pipe(z.enum(ReviewStatus))
-      .optional(),
-    target_id: z.uuid({ message: 'Invalid Target ID format' }).optional(),
-    rating: z.coerce.number().int().min(1).max(5).optional(),
+      .optional()
+      .describe('Moderation status, exact; lower or upper case.'),
+    target_id: z
+      .uuid({ message: 'Invalid Target ID format' })
+      .optional()
+      .describe(
+        'Reviewed user id with `type=user`, reviewed organization id with `type=organization`; ' +
+          'ignored otherwise.',
+      ),
+    rating: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(5)
+      .optional()
+      .describe('Rating, exact, 1..5.'),
     startFrom: isoDateOrDateTimeSchema
       .transform((value) => new Date(value))
-      .optional(),
+      .optional()
+      .describe(
+        'Created at or after: ISO date (`2026-12-01`, start of the UTC day) or datetime with offset.',
+      ),
     finishTo: isoDateOrDateTimeSchema
       .transform((value) => {
         const date = new Date(value);
@@ -47,8 +69,21 @@ export const getAdminReviewsRequestSchemaV1 = z
 
         return date;
       })
-      .optional(),
-    search: z.string().trim().min(1).toLowerCase().optional(),
+      .optional()
+      .describe(
+        'Created at or before: ISO date (`2026-12-31`, covers the whole UTC day) or datetime with offset. ' +
+          'Earlier than `startFrom` is 400.',
+      ),
+    search: z
+      .string()
+      .trim()
+      .min(1)
+      .toLowerCase()
+      .optional()
+      .describe(
+        'Case-insensitive substring of the comment, the author user name or the author organization name; ' +
+          'trimmed, must not be blank.',
+      ),
   })
   .superRefine((query, ctx) => {
     const { startFrom, finishTo } = query;

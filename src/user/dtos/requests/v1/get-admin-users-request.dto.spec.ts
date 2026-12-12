@@ -1,3 +1,4 @@
+import { UserStatus } from '@prisma/client';
 import { getAdminUsersRequestSchemaV1 } from 'src/user/dtos/requests/v1/get-admin-users-request.dto';
 
 describe('getAdminUsersRequestSchemaV1', () => {
@@ -64,4 +65,25 @@ describe('getAdminUsersRequestSchemaV1', () => {
       false,
     );
   });
+
+  it.each([
+    ['active', UserStatus.ACTIVE],
+    ['banned', UserStatus.BANNED],
+    [UserStatus.ACTIVE, UserStatus.ACTIVE],
+    [UserStatus.BANNED, UserStatus.BANNED],
+  ])('should accept status %s as %s', (status, expected) => {
+    expect(getAdminUsersRequestSchemaV1.parse({ status })).toEqual({
+      status: expected,
+    });
+  });
+
+  it.each(['Active', 'DELETED', '', 'banned '])(
+    'should reject status %p',
+    (status) => {
+      const result = getAdminUsersRequestSchemaV1.safeParse({ status });
+
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0]?.path).toEqual(['status']);
+    },
+  );
 });

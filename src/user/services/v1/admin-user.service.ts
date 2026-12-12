@@ -23,6 +23,7 @@ export class AdminUserServiceV1 {
       name,
       email,
       role,
+      status,
       registeredFrom,
       registeredTo,
       sort = AdminUserSortFieldV1.CREATED_AT,
@@ -40,6 +41,7 @@ export class AdminUserServiceV1 {
         ? { contains: email, mode: Prisma.QueryMode.insensitive }
         : undefined,
       role,
+      status,
       createdAt: { gte: registeredFrom, lte: registeredTo },
     };
 
@@ -55,6 +57,7 @@ export class AdminUserServiceV1 {
           name: true,
           email: true,
           role: true,
+          status: true,
           createdAt: true,
           userProfile: { select: { avatar: true } },
         },

@@ -1,4 +1,4 @@
-import { SiteRole } from '@prisma/client';
+import { SiteRole, UserStatus } from '@prisma/client';
 import { SuccessCode } from '@shared/constants/api-codes';
 import { JsonSerialized } from '@shared/types/json-serialized';
 import { createZodDto } from 'nestjs-zod';
@@ -15,6 +15,7 @@ const getAdminUsersResponseSchemaV1 = z.object({
         name: z.string(),
         email: z.string(),
         role: z.enum(SiteRole),
+        status: z.enum(UserStatus),
         avatar: z.string().nullable(),
         createdAt: z.iso.datetime(),
       }),
