@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '@database/database.module';
+import { SiteAdminV1Guard } from '@shared/guards/site-admin-v1.guard';
 import { HostModule } from 'src/host/host.module';
 import { LocationModule } from 'src/location/location.module';
 import { NotificationModule } from 'src/notification/notification.module';
 import { OrganizationModule } from 'src/organization/organization.module';
 import { RealtimeModule } from 'src/realtime/realtime.module';
+import { AdminTaskControllerV1 } from 'src/task/controllers/v1/admin-task.controller';
 import { TaskControllerV1 } from 'src/task/controllers/v1/task.controller';
 import { TaskControllerV2 } from 'src/task/controllers/v2/task.controller';
 import { TaskGatewayV1 } from 'src/task/gateways/v1/task.gateway';
@@ -13,10 +15,12 @@ import { TaskModifyV1Guard } from 'src/task/guards/task-modify-v1.guard';
 import { TaskModifyV2Guard } from 'src/task/guards/task-modify-v2.guard';
 import { TaskStatusV1Guard } from 'src/task/guards/task-status-v1.guard';
 import { TaskStatusV2Guard } from 'src/task/guards/task-status-v2.guard';
+import { AdminTaskMapperV1 } from 'src/task/mappers/v1/admin-task.mapper';
 import { TaskMapperV1 } from 'src/task/mappers/v1/task.mapper';
 import { TaskMapperV2 } from 'src/task/mappers/v2/task.mapper';
 import { TaskAccessService } from 'src/task/services/task-access.service';
 import { TaskGeoSearchService } from 'src/task/services/task-geo-search.service';
+import { AdminTaskServiceV1 } from 'src/task/services/v1/admin-task.service';
 import { TaskServiceV1 } from 'src/task/services/v1/task.service';
 import { TaskServiceV2 } from 'src/task/services/v2/task.service';
 
@@ -29,11 +33,14 @@ import { TaskServiceV2 } from 'src/task/services/v2/task.service';
     OrganizationModule,
     RealtimeModule,
   ],
-  controllers: [TaskControllerV1, TaskControllerV2],
+  controllers: [TaskControllerV1, TaskControllerV2, AdminTaskControllerV1],
   providers: [
     TaskServiceV1,
     TaskServiceV2,
     TaskMapperV1,
+    AdminTaskServiceV1,
+    AdminTaskMapperV1,
+    SiteAdminV1Guard,
     TaskMapperV2,
     TaskAccessService,
     TaskGeoSearchService,
