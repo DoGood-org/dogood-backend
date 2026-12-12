@@ -36,7 +36,12 @@ export class AdminUserControllerV1 {
   @Get()
   @UseGuards(SiteAdminV1Guard)
   @HttpCode(HttpStatus.OK)
-  @ApiOkResponse({ type: GetAdminUsersResponseDtoV1 })
+  @ApiOkResponse({
+    type: GetAdminUsersResponseDtoV1,
+    description:
+      'A page of users matching every given filter; deleted users are left out. ' +
+      '`pagination.total` counts the filtered users. A page past the end is an empty list.',
+  })
   @ApiBadRequestResponse({
     type: ValidationErrorResponseDto,
     description:

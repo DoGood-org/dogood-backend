@@ -11,10 +11,15 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
+import {
+  ApiBadRequestResponse,
+  ApiCreatedResponse,
+  ApiOkResponse,
+} from '@nestjs/swagger';
 import { AuthV1 } from '@shared/decorators/auth-v1.decorator';
 import { Public } from '@shared/decorators/public.decorator';
 import { AuthUser, User } from '@shared/decorators/user.decorator';
+import { ValidationErrorResponseDto } from '@shared/swagger/error-response.dto';
 import { CreateOrganizationReviewRequestDtoV1 } from 'src/review/dtos/requests/v1/create-organization-review-request.dto';
 import { CreatePlatformReviewRequestDtoV1 } from 'src/review/dtos/requests/v1/create-platform-review-request.dto';
 import { CreateUserReviewRequestDtoV1 } from 'src/review/dtos/requests/v1/create-user-review-request.dto';
@@ -55,7 +60,19 @@ export class ReviewControllerV1 {
   @Get('admin/all')
   @UseGuards(ReviewAdminV1Guard)
   @HttpCode(HttpStatus.OK)
-  @ApiOkResponse({ type: GetAdminReviewsResponseDtoV1 })
+  @ApiOkResponse({
+    type: GetAdminReviewsResponseDtoV1,
+    description:
+      'Every review matching all given filters, newest first (ties by id); deleted reviews are left out. ' +
+      'No pagination.',
+  })
+  @ApiBadRequestResponse({
+    type: ValidationErrorResponseDto,
+    description:
+      'Invalid query: unknown type / status, target_id not a UUID, rating outside 1..5, ' +
+      'a date that is not ISO, finishTo earlier than startFrom, a blank search. ' +
+      '`errors[].path[0]` names the field.',
+  })
   async getAdminReviews(
     @Query() query: GetAdminReviewsRequestDtoV1,
   ): Promise<ReviewResponseV1<AdminReviewListV1>> {

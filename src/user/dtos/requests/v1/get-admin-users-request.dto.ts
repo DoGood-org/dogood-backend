@@ -15,18 +15,36 @@ const isoDateOrDateTimeSchema = z.union([
 
 // NOTE: a bare date (`2026-12-03`) in `registeredTo` covers the whole UTC day, so `from=to=<day>` finds that day.
 export const getAdminUsersRequestSchemaV1 = z.object({
-  name: z.string().trim().min(1).optional(),
-  email: z.string().trim().min(1).optional(),
-  role: z.enum(SiteRole).optional(),
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe(
+      'Case-insensitive substring of the name; trimmed, must not be blank.',
+    ),
+  email: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe(
+      'Case-insensitive substring of the email; trimmed, must not be blank.',
+    ),
+  role: z.enum(SiteRole).optional().describe('Site role, exact.'),
   // NOTE: case-insensitive like the `status` filter of `reviews/admin/all`.
   status: z
     .enum(['active', 'banned', UserStatus.ACTIVE, UserStatus.BANNED])
     .transform((status) => status.toUpperCase())
     .pipe(z.enum(UserStatus))
-    .optional(),
+    .optional()
+    .describe('Account status, exact; lower or upper case.'),
   registeredFrom: isoDateOrDateTimeSchema
     .transform((value) => new Date(value))
-    .optional(),
+    .optional()
+    .describe(
+      'Registered at or after: ISO date (`2026-12-01`, start of the UTC day) or datetime with offset.',
+    ),
   registeredTo: isoDateOrDateTimeSchema
     .transform((value) => {
       const date = new Date(value);
@@ -37,13 +55,31 @@ export const getAdminUsersRequestSchemaV1 = z.object({
 
       return date;
     })
-    .optional(),
-  sort: z.enum(AdminUserSortFieldV1).optional(),
+    .optional()
+    .describe(
+      'Registered at or before: ISO date (`2026-12-31`, covers the whole UTC day) or datetime with offset.',
+    ),
+  sort: z
+    .enum(AdminUserSortFieldV1)
+    .optional()
+    .describe('Sort field. Default `createdAt`; ties are ordered by id.'),
   sortDirection: z
     .enum([Prisma.SortOrder.asc, Prisma.SortOrder.desc])
-    .optional(),
-  page: z.coerce.number().int().min(1).optional(),
-  limit: z.coerce.number().int().min(1).max(20).optional(),
+    .optional()
+    .describe('Sort direction. Default `desc`.'),
+  page: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .optional()
+    .describe('Page number, from 1. Default 1.'),
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(20)
+    .optional()
+    .describe('Users per page, 1..20. Default 20.'),
 });
 
 export class GetAdminUsersRequestDtoV1
