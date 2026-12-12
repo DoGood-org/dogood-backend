@@ -1,4 +1,4 @@
-import { ReviewAuthorType, ReviewStatus } from '@prisma/client';
+import { Prisma, ReviewAuthorType, ReviewStatus } from '@prisma/client';
 import { SuccessCode } from '@shared/constants/api-codes';
 
 // NOTE: the review table is the discriminator; the legacy `targetType` column no longer exists.
@@ -50,6 +50,31 @@ export interface AdminReviewsParamsV1 {
   type?: AdminReviewTypeV1;
   status?: ReviewStatus;
   target_id?: string;
+  rating?: number;
+  startFrom?: Date;
+  finishTo?: Date;
+  search?: string;
+}
+
+export interface AdminReviewFiltersV1 {
+  status?: ReviewStatus;
+  rating?: number;
+  startFrom?: Date;
+  finishTo?: Date;
+  search?: string;
+}
+
+// NOTE: the subset of a where input that all four review tables share, so one filter object fits each delegate.
+export type AdminReviewSearchConditionV1 =
+  | { comment: Prisma.StringNullableFilter }
+  | { authorUser: { name: Prisma.StringFilter } }
+  | { authorOrganization: { name: Prisma.StringFilter } };
+
+export interface AdminReviewWhereV1 {
+  status?: ReviewStatus;
+  rating?: number;
+  createdAt?: Prisma.DateTimeFilter;
+  OR?: AdminReviewSearchConditionV1[];
 }
 
 export interface ReviewTargetIdsV1 {
