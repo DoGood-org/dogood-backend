@@ -15,9 +15,11 @@ import { ErrorCode, SuccessCode } from '@shared/constants/api-codes';
 import { V1ApiException } from '@shared/exceptions/v1-api.exception';
 import { NotificationServiceV2 } from 'src/notification/services/v2/notification.service';
 import {
+  AdminReviewFiltersV1,
   AdminReviewListItemV1,
   AdminReviewListV1,
   AdminReviewsParamsV1,
+  AdminReviewWhereV1,
   PlatformReviewListItemV1,
   PlatformReviewListV1,
   AdminReviewTypeV1,
@@ -291,8 +293,23 @@ export class ReviewServiceV1 {
   async getAdminReviews(
     params: AdminReviewsParamsV1,
   ): Promise<ReviewResponseV1<AdminReviewListV1>> {
-    const { type, status, target_id: targetId } = params;
-    const reviews = await this.findAdminReviews(type, status, targetId);
+    const {
+      type,
+      status,
+      target_id: targetId,
+      rating,
+      startFrom,
+      finishTo,
+      search,
+    } = params;
+    const where = this.buildAdminReviewWhere({
+      status,
+      rating,
+      startFrom,
+      finishTo,
+      search,
+    });
+    const reviews = await this.findAdminReviews(type, where, targetId);
 
     return this.reviewMapper.toReviewResponse(
       { reviews },
@@ -508,30 +525,59 @@ export class ReviewServiceV1 {
     );
   }
 
+  // NOTE: `search` matches the comment or the author's name (user or organization), case-insensitively;
+  // the DTO already lower-cases it, ILIKE lower-cases the column side. Prisma does not escape LIKE
+  // wildcards in `contains`, so `%`, `_` and `\` are escaped here or `%` would match every row.
+  private buildAdminReviewWhere(
+    filters: AdminReviewFiltersV1,
+  ): AdminReviewWhereV1 {
+    const { status, rating, startFrom, finishTo, search } = filters;
+    const searchFilter = search
+      ? {
+          contains: search.replace(/[\\%_]/g, '\\$&'),
+          mode: Prisma.QueryMode.insensitive,
+        }
+      : undefined;
+
+    return {
+      status,
+      rating,
+      createdAt:
+        startFrom || finishTo ? { gte: startFrom, lte: finishTo } : undefined,
+      OR: searchFilter
+        ? [
+            { comment: searchFilter },
+            { authorUser: { name: searchFilter } },
+            { authorOrganization: { name: searchFilter } },
+          ]
+        : undefined,
+    };
+  }
+
   private async findAdminReviews(
     type: AdminReviewTypeV1 | undefined,
-    status: ReviewStatus | undefined,
+    where: AdminReviewWhereV1,
     targetId: string | undefined,
   ): Promise<AdminReviewListItemV1[]> {
     switch (type) {
       case AdminReviewTypeV1.USER:
         return await this.findAdminUserReviews({
+          ...where,
           targetUserId: targetId,
-          status,
         });
       case AdminReviewTypeV1.ORGANIZATION:
         return await this.findAdminOrganizationReviews({
+          ...where,
           targetOrganizationId: targetId,
-          status,
         });
       case AdminReviewTypeV1.PLATFORM:
-        return await this.findAdminSystemReviews({ status });
+        return await this.findAdminSystemReviews(where);
       case undefined: {
         const reviewLists = await Promise.all([
-          this.findAdminUserReviews({ status }),
-          this.findAdminOrganizationReviews({ status }),
-          this.findAdminTaskReviews({ status }),
-          this.findAdminSystemReviews({ status }),
+          this.findAdminUserReviews(where),
+          this.findAdminOrganizationReviews(where),
+          this.findAdminTaskReviews(where),
+          this.findAdminSystemReviews(where),
         ]);
 
         // NOTE: same order as each query: createdAt desc, then id asc.

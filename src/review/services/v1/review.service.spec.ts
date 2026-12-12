@@ -673,6 +673,236 @@ describe('ReviewServiceV1', () => {
     });
   });
 
+  describe('getAdminReviews filters', () => {
+    const delegates = (): Array<Record<string, jest.Mock>> => [
+      prisma.userReview,
+      prisma.organizationReview,
+      prisma.taskReview,
+      prisma.systemReview,
+    ];
+    const whereOf = (delegate: Record<string, jest.Mock>): unknown =>
+      (delegate.findMany.mock.calls[0] as [{ where: unknown }])[0].where;
+    const searchFilter = {
+      contains: 'john',
+      mode: Prisma.QueryMode.insensitive,
+    };
+    const searchConditions = [
+      { comment: searchFilter },
+      { authorUser: { name: searchFilter } },
+      { authorOrganization: { name: searchFilter } },
+    ];
+    const startFrom = new Date('2026-12-01T00:00:00.000Z');
+    const finishTo = new Date('2026-12-31T23:59:59.999Z');
+
+    beforeEach(() => {
+      for (const delegate of delegates()) {
+        delegate.findMany.mockResolvedValue([]);
+      }
+    });
+
+    it('should add no rating, date or search condition when none is given', async () => {
+      await service.getAdminReviews({});
+
+      for (const delegate of delegates()) {
+        expect(whereOf(delegate)).toEqual({ deletedAt: null });
+      }
+    });
+
+    it('should filter every table by the exact rating', async () => {
+      await service.getAdminReviews({ rating: 4 });
+
+      for (const delegate of delegates()) {
+        expect(whereOf(delegate)).toEqual({ rating: 4, deletedAt: null });
+      }
+    });
+
+    it('should bound only the start when only startFrom is given', async () => {
+      await service.getAdminReviews({ startFrom });
+
+      for (const delegate of delegates()) {
+        expect(whereOf(delegate)).toEqual({
+          createdAt: { gte: startFrom, lte: undefined },
+          deletedAt: null,
+        });
+      }
+    });
+
+    it('should bound only the end when only finishTo is given', async () => {
+      await service.getAdminReviews({ finishTo });
+
+      for (const delegate of delegates()) {
+        expect(whereOf(delegate)).toEqual({
+          createdAt: { gte: undefined, lte: finishTo },
+          deletedAt: null,
+        });
+      }
+    });
+
+    it('should bound both ends inclusively when both dates are given', async () => {
+      await service.getAdminReviews({ startFrom, finishTo });
+
+      for (const delegate of delegates()) {
+        expect(whereOf(delegate)).toEqual({
+          createdAt: { gte: startFrom, lte: finishTo },
+          deletedAt: null,
+        });
+      }
+    });
+
+    it('should match the search against the comment, the author user name and the author organization name', async () => {
+      await service.getAdminReviews({ search: 'john' });
+
+      for (const delegate of delegates()) {
+        expect(whereOf(delegate)).toEqual({
+          OR: searchConditions,
+          deletedAt: null,
+        });
+      }
+    });
+
+    it('should combine the search with the other filters as AND, keeping OR only inside the search', async () => {
+      await service.getAdminReviews({
+        status: ReviewStatus.APPROVED,
+        rating: 5,
+        startFrom,
+        finishTo,
+        search: 'john',
+      });
+
+      for (const delegate of delegates()) {
+        expect(whereOf(delegate)).toEqual({
+          status: ReviewStatus.APPROVED,
+          rating: 5,
+          createdAt: { gte: startFrom, lte: finishTo },
+          OR: searchConditions,
+          deletedAt: null,
+        });
+      }
+    });
+
+    it('should apply the filters together with target_id for user reviews', async () => {
+      await service.getAdminReviews({
+        type: AdminReviewTypeV1.USER,
+        target_id: targetUserId,
+        rating: 2,
+        search: 'john',
+      });
+
+      expect(whereOf(prisma.userReview)).toEqual({
+        targetUserId,
+        rating: 2,
+        OR: searchConditions,
+        deletedAt: null,
+      });
+      expect(prisma.organizationReview.findMany).not.toHaveBeenCalled();
+      expect(prisma.taskReview.findMany).not.toHaveBeenCalled();
+      expect(prisma.systemReview.findMany).not.toHaveBeenCalled();
+    });
+
+    it('should apply the filters together with target_id for organization reviews', async () => {
+      await service.getAdminReviews({
+        type: AdminReviewTypeV1.ORGANIZATION,
+        target_id: 'org-id',
+        startFrom,
+      });
+
+      expect(whereOf(prisma.organizationReview)).toEqual({
+        targetOrganizationId: 'org-id',
+        createdAt: { gte: startFrom, lte: undefined },
+        deletedAt: null,
+      });
+      expect(prisma.userReview.findMany).not.toHaveBeenCalled();
+    });
+
+    it('should apply the filters to platform reviews and still ignore target_id', async () => {
+      await service.getAdminReviews({
+        type: AdminReviewTypeV1.PLATFORM,
+        target_id: targetUserId,
+        rating: 1,
+        search: 'john',
+      });
+
+      expect(whereOf(prisma.systemReview)).toEqual({
+        rating: 1,
+        OR: searchConditions,
+        deletedAt: null,
+      });
+      expect(prisma.userReview.findMany).not.toHaveBeenCalled();
+    });
+
+    it('should keep target_id ignored without a type while the filters still apply', async () => {
+      await service.getAdminReviews({ target_id: targetUserId, rating: 3 });
+
+      for (const delegate of delegates()) {
+        expect(whereOf(delegate)).toEqual({ rating: 3, deletedAt: null });
+      }
+    });
+
+    it('should never let a filter drop the soft-delete condition', async () => {
+      await service.getAdminReviews({
+        rating: 5,
+        startFrom,
+        finishTo,
+        search: 'john',
+      });
+
+      for (const delegate of delegates()) {
+        expect(whereOf(delegate)).toHaveProperty('deletedAt', null);
+      }
+    });
+
+    it('should still merge the filtered rows of all four tables newest first', async () => {
+      prisma.userReview.findMany.mockResolvedValue([
+        adminListRecord('old', '2026-12-02T00:00:00Z'),
+      ]);
+      prisma.systemReview.findMany.mockResolvedValue([
+        adminListRecord('new', '2026-12-05T00:00:00Z'),
+      ]);
+
+      const result = await service.getAdminReviews({ rating: 5 });
+
+      expect(result.data.reviews.map(({ id }) => id)).toEqual(['new', 'old']);
+    });
+
+    it.each([
+      ['100%', '100\\%'],
+      ['slow_site', 'slow\\_site'],
+      ['a\\b', 'a\\\\b'],
+      ['%_\\', '\\%\\_\\\\'],
+    ])(
+      'should escape the LIKE wildcards in %p so they match literally',
+      async (search, escaped) => {
+        await service.getAdminReviews({ search });
+
+        const escapedFilter = {
+          contains: escaped,
+          mode: Prisma.QueryMode.insensitive,
+        };
+
+        for (const delegate of delegates()) {
+          expect(whereOf(delegate)).toEqual({
+            OR: [
+              { comment: escapedFilter },
+              { authorUser: { name: escapedFilter } },
+              { authorOrganization: { name: escapedFilter } },
+            ],
+            deletedAt: null,
+          });
+        }
+      },
+    );
+
+    it('should answer an empty list, not an error, when nothing matches', async () => {
+      const result = await service.getAdminReviews({ search: 'nobody' });
+
+      expect(result).toMatchObject({
+        status: 'success',
+        code: SuccessCode.REVIEWS_RETRIEVED,
+        data: { reviews: [] },
+      });
+    });
+  });
+
   describe('getAdminReview', () => {
     const mockAdminLists = (
       table:
