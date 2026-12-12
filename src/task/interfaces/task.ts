@@ -2,9 +2,11 @@ import {
   CategoryType,
   HostType,
   NotificationType,
+  OrganizationRole,
   TaskStatus,
 } from '@prisma/client';
 import { SuccessCode } from '@shared/constants/api-codes';
+import { NOTIFICATION_CONTENT_LIMITS } from 'src/notification/interfaces/notification';
 
 export interface TaskHostAccess {
   hostId: string;
@@ -395,9 +397,17 @@ export const ADMIN_TASK_MODERATABLE_STATUSES_V1: readonly TaskStatus[] = [
   TaskStatus.REJECTED,
 ];
 
+export const ADMIN_TASK_ORGANIZATION_RECIPIENT_ROLES_V1: OrganizationRole[] = [
+  OrganizationRole.ADMIN,
+  OrganizationRole.MODERATOR,
+];
+
+// NOTE: the rejection reason travels in the notification metadata, so it keeps to its limits
+// (NOTIFICATION_CONTENT_LIMITS.METADATA_VALUE_MAX_LENGTH, no HTML tags) or the notification would be refused.
 export const ADMIN_TASK_LIMITS_V1 = {
   SEARCH_MAX_LENGTH: 100,
-  REJECTION_REASON_MAX_LENGTH: 1000,
+  REJECTION_REASON_MAX_LENGTH:
+    NOTIFICATION_CONTENT_LIMITS.METADATA_VALUE_MAX_LENGTH,
   PAGE_SIZE_DEFAULT: 20,
   PAGE_SIZE_MAX: 20,
 } as const;
@@ -413,6 +423,19 @@ export interface AdminTasksParamsV1 {
 export interface UpdateAdminTaskStatusDataV1 {
   status: AdminTaskModerationStatusV1;
   description?: string | null;
+}
+
+export interface AdminTaskModerationHostRowV1 {
+  user: { id: string; deletedAt: Date | null } | null;
+  organization: { members: { userId: string }[] } | null;
+}
+
+export interface AdminTaskModerationNotificationDataV1 {
+  taskId: string;
+  taskTitle: string;
+  status: TaskStatus;
+  rejectionReason: string | null;
+  recipientIds: string[];
 }
 
 export interface AdminTaskHostRowV1 {

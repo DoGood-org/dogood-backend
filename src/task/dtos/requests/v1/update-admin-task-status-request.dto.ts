@@ -1,5 +1,6 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
+import { HTML_TAG_PATTERN } from 'src/notification/dtos/generic/v2/create-notification.dto';
 import {
   ADMIN_TASK_LIMITS_V1,
   AdminTaskModerationStatusV1,
@@ -20,9 +21,12 @@ export const updateAdminTaskStatusRequestSchemaV1 = z.object({
     .string()
     .trim()
     .max(ADMIN_TASK_LIMITS_V1.REJECTION_REASON_MAX_LENGTH)
+    .refine((value) => !HTML_TAG_PATTERN.test(value), {
+      message: 'HTML tags are not allowed',
+    })
     .nullish()
     .describe(
-      'Rejection reason, up to 1000 characters, trimmed. Required (non-blank) for `rejected`; ' +
+      'Rejection reason, up to 500 characters, trimmed, no HTML tags; sent to the organizers in the notification. Required (non-blank) for `rejected`; ' +
         'ignored for `confirmed`, which clears any earlier reason.',
     ),
 });

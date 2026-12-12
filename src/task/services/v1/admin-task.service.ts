@@ -1,27 +1,41 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
-import { Prisma, TaskStatus } from '@prisma/client';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import {
+  EntityType,
+  MembershipStatus,
+  NotificationType,
+  Prisma,
+  TaskStatus,
+} from '@prisma/client';
 import { PrismaService } from '@database/prisma.service';
 import { ErrorCode, SuccessCode } from '@shared/constants/api-codes';
 import { V1ApiException } from '@shared/exceptions/v1-api.exception';
 import {
   ADMIN_TASK_LIMITS_V1,
   ADMIN_TASK_MODERATABLE_STATUSES_V1,
+  ADMIN_TASK_ORGANIZATION_RECIPIENT_ROLES_V1,
   ADMIN_TASK_MODERATION_TARGET_STATUSES_V1,
   AdminTaskDeletedResponseV1,
+  AdminTaskModerationHostRowV1,
+  AdminTaskModerationNotificationDataV1,
   AdminTaskResponseV1,
   AdminTaskRowV1,
   AdminTasksParamsV1,
   AdminTasksResponseV1,
   UpdateAdminTaskStatusDataV1,
 } from 'src/task/interfaces/task';
+import { NOTIFICATION_CONTENT_LIMITS } from 'src/notification/interfaces/notification';
+import { NotificationServiceV2 } from 'src/notification/services/v2/notification.service';
 import { AdminTaskMapperV1 } from 'src/task/mappers/v1/admin-task.mapper';
 
 // NOTE: not in legacy; added for the admin panel with the `admin/users` pagination shape and the v1 envelope.
 @Injectable()
 export class AdminTaskServiceV1 {
+  private readonly logger = new Logger(AdminTaskServiceV1.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly adminTaskMapper: AdminTaskMapperV1,
+    private readonly notificationService: NotificationServiceV2,
   ) {}
 
   async getAdminTasks(
@@ -107,7 +121,29 @@ export class AdminTaskServiceV1 {
     const { status, description } = data;
     const task = await this.prisma.task.findFirst({
       where: { id, deletedAt: null },
-      select: { status: true },
+      select: {
+        title: true,
+        status: true,
+        rejectionReason: true,
+        host: {
+          select: {
+            user: { select: { id: true, deletedAt: true } },
+            organization: {
+              select: {
+                members: {
+                  where: {
+                    role: { in: ADMIN_TASK_ORGANIZATION_RECIPIENT_ROLES_V1 },
+                    status: MembershipStatus.ACTIVE,
+                    deletedAt: null,
+                    user: { deletedAt: null },
+                  },
+                  select: { userId: true },
+                },
+              },
+            },
+          },
+        },
+      },
     });
 
     if (!task) {
@@ -123,9 +159,10 @@ export class AdminTaskServiceV1 {
     }
 
     const nextStatus = ADMIN_TASK_MODERATION_TARGET_STATUSES_V1[status];
-    const rejectionReason = description?.trim() || null;
+    const isRejected = nextStatus === TaskStatus.REJECTED;
+    const trimmedDescription = description?.trim() || null;
 
-    if (nextStatus === TaskStatus.REJECTED && rejectionReason === null) {
+    if (isRejected && trimmedDescription === null) {
       throw new V1ApiException(
         HttpStatus.BAD_REQUEST,
         'Description is required when rejecting a task',
@@ -133,19 +170,31 @@ export class AdminTaskServiceV1 {
       );
     }
 
+    // NOTE: a confirmed task drops any earlier rejection reason; the description is kept only for REJECTED.
+    const rejectionReason = isRejected ? trimmedDescription : null;
+
     try {
-      // NOTE: a confirmed task drops any earlier rejection reason; the description is kept only for REJECTED.
       await this.prisma.task.update({
         where: { id, deletedAt: null },
-        data: {
-          status: nextStatus,
-          rejectionReason:
-            nextStatus === TaskStatus.REJECTED ? rejectionReason : null,
-        },
+        data: { status: nextStatus, rejectionReason },
         select: { id: true },
       });
     } catch (error) {
       throw this.mapTaskWriteError(error);
+    }
+
+    // NOTE: a repeated identical decision (confirm a CREATED task, reject again with the same reason) is not news.
+    if (
+      task.status !== nextStatus ||
+      task.rejectionReason !== rejectionReason
+    ) {
+      await this.notifyAdminTaskOrganizers({
+        taskId: id,
+        taskTitle: task.title,
+        status: nextStatus,
+        rejectionReason,
+        recipientIds: this.getAdminTaskOrganizerIds(task.host),
+      });
     }
 
     const updatedTask = await this.findAdminTaskRow(id);
@@ -173,6 +222,67 @@ export class AdminTaskServiceV1 {
     }
 
     return this.adminTaskMapper.toAdminTaskDeletedResponse(id);
+  }
+
+  // NOTE: a user-hosted task notifies its user, an organization-hosted one every active ADMIN / MODERATOR of it
+  // (the people who may edit the task, see OrganizationAccessService.isOrganizationManager).
+  private getAdminTaskOrganizerIds(
+    host: AdminTaskModerationHostRowV1,
+  ): string[] {
+    const { user, organization } = host;
+
+    if (organization) {
+      return organization.members.map((member) => member.userId);
+    }
+
+    if (user && user.deletedAt === null) {
+      return [user.id];
+    }
+
+    return [];
+  }
+
+  // NOTE: best effort — the decision is already saved, so a failed notification is logged, never answered as 500.
+  private async notifyAdminTaskOrganizers(
+    data: AdminTaskModerationNotificationDataV1,
+  ): Promise<void> {
+    const { taskId, taskTitle, status, rejectionReason, recipientIds } = data;
+    const isRejected = status === TaskStatus.REJECTED;
+    const results = await Promise.allSettled(
+      recipientIds.map((userId) =>
+        this.notificationService.createNotification({
+          userId,
+          type: isRejected
+            ? NotificationType.TASK_REJECTED
+            : NotificationType.TASK_VALIDATED,
+          relatedId: taskId,
+          entityType: EntityType.TASK,
+          params: { taskTitle: this.toNotificationTaskTitle(taskTitle) },
+          metadata: isRejected ? { rejectionReason } : undefined,
+        }),
+      ),
+    );
+
+    for (const result of results) {
+      if (result.status === 'rejected') {
+        this.logger.error(
+          `Failed to notify an organizer of task ${taskId} about ${status}`,
+          result.reason instanceof Error ? result.reason.stack : undefined,
+        );
+      }
+    }
+  }
+
+  // NOTE: v1 create puts no limit on the title, the notification param does; a longer title is cut with an ellipsis
+  // instead of losing the notification.
+  private toNotificationTaskTitle(taskTitle: string): string {
+    const maxLength = NOTIFICATION_CONTENT_LIMITS.PARAM_VALUE_MAX_LENGTH;
+
+    if (taskTitle.length <= maxLength) {
+      return taskTitle;
+    }
+
+    return `${taskTitle.slice(0, maxLength - 1)}…`;
   }
 
   // NOTE: Prisma does not escape LIKE wildcards in `contains`, so `%`, `_` and `\` are escaped here

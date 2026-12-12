@@ -134,7 +134,7 @@ export class AdminTaskControllerV1 {
     },
     description:
       'Invalid body: `status` missing or not `confirmed` / `rejected`, `description` not a string or ' +
-      'longer than 1000 characters (validation shape); or `rejected` with a missing / blank `description` ' +
+      'longer than 500 characters or with HTML tags (validation shape); or `rejected` with a missing / blank `description` ' +
       '(code `TASK_REJECTION_REASON_REQUIRED`, checked after the task is found).',
   })
   @ApiNotFoundResponse({

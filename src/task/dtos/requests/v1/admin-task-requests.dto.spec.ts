@@ -1,7 +1,11 @@
 import { CategoryType, TaskStatus } from '@prisma/client';
 import { getAdminTasksRequestSchemaV1 } from 'src/task/dtos/requests/v1/get-admin-tasks-request.dto';
 import { updateAdminTaskStatusRequestSchemaV1 } from 'src/task/dtos/requests/v1/update-admin-task-status-request.dto';
-import { AdminTaskModerationStatusV1 } from 'src/task/interfaces/task';
+import { NOTIFICATION_CONTENT_LIMITS } from 'src/notification/interfaces/notification';
+import {
+  ADMIN_TASK_LIMITS_V1,
+  AdminTaskModerationStatusV1,
+} from 'src/task/interfaces/task';
 
 describe('admin task request schemas', () => {
   describe('getAdminTasksRequestSchemaV1', () => {
@@ -105,20 +109,39 @@ describe('admin task request schemas', () => {
       );
     });
 
-    it('should accept 1000 characters and refuse 1001', () => {
+    it('should accept 500 characters, the notification metadata limit, and refuse 501', () => {
       expect(
-        parse({ status: 'rejected', description: 'a'.repeat(1000) }).success,
+        parse({ status: 'rejected', description: 'a'.repeat(500) }).success,
       ).toBe(true);
       expect(
-        parse({ status: 'rejected', description: 'a'.repeat(1001) }).success,
+        parse({ status: 'rejected', description: 'a'.repeat(501) }).success,
       ).toBe(false);
     });
 
     it('should count the length after trimming', () => {
       expect(
-        parse({ status: 'rejected', description: ` ${'a'.repeat(1000)} ` })
+        parse({ status: 'rejected', description: ` ${'a'.repeat(500)} ` })
           .success,
       ).toBe(true);
+    });
+
+    it.each(['<b>spam</b>', 'see <a href=x>'])(
+      'should refuse the HTML in %j, which the notification would refuse too',
+      (description) => {
+        expect(parse({ status: 'rejected', description }).success).toBe(false);
+      },
+    );
+
+    it('should allow a bare "<" in the description', () => {
+      expect(
+        parse({ status: 'rejected', description: 'price < cost' }).success,
+      ).toBe(true);
+    });
+
+    it('should keep the limit in step with the notification metadata', () => {
+      expect(ADMIN_TASK_LIMITS_V1.REJECTION_REASON_MAX_LENGTH).toBe(
+        NOTIFICATION_CONTENT_LIMITS.METADATA_VALUE_MAX_LENGTH,
+      );
     });
 
     it('should refuse a description that is not a string', () => {
