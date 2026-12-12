@@ -2,9 +2,11 @@ import {
   CategoryType,
   HostType,
   NotificationType,
+  OrganizationRole,
   TaskStatus,
 } from '@prisma/client';
 import { SuccessCode } from '@shared/constants/api-codes';
+import { NOTIFICATION_CONTENT_LIMITS } from 'src/notification/interfaces/notification';
 
 export interface TaskHostAccess {
   hostId: string;
@@ -369,3 +371,200 @@ export const TASK_STATUS_NOTIFICATION_TYPES: Partial<
   [TaskStatus.REJECTED]: NotificationType.TASK_REJECTED,
   [TaskStatus.CLOSED]: NotificationType.TASK_CLOSED,
 };
+
+// ---------- admin (v1) ----------
+
+// NOTE: the admin panel moderates with `confirmed` / `rejected`; TaskStatus has no CONFIRMED, so a confirmed task
+// becomes CREATED (human's decision 2026-12-12) and a task waiting for moderation is PENDING (the create default).
+export enum AdminTaskModerationStatusV1 {
+  CONFIRMED = 'confirmed',
+  REJECTED = 'rejected',
+}
+
+export const ADMIN_TASK_MODERATION_TARGET_STATUSES_V1: Record<
+  AdminTaskModerationStatusV1,
+  TaskStatus
+> = {
+  [AdminTaskModerationStatusV1.CONFIRMED]: TaskStatus.CREATED,
+  [AdminTaskModerationStatusV1.REJECTED]: TaskStatus.REJECTED,
+};
+
+// NOTE: only tasks that have not started can be moderated; a decision may be changed (CREATED <-> REJECTED).
+// IN_PROGRESS / COMPLETED / CLOSED answer 409 so a confirm never rewinds a finished task to CREATED.
+export const ADMIN_TASK_MODERATABLE_STATUSES_V1: readonly TaskStatus[] = [
+  TaskStatus.PENDING,
+  TaskStatus.CREATED,
+  TaskStatus.REJECTED,
+];
+
+export const ADMIN_TASK_ORGANIZATION_RECIPIENT_ROLES_V1: OrganizationRole[] = [
+  OrganizationRole.ADMIN,
+  OrganizationRole.MODERATOR,
+];
+
+// NOTE: the rejection reason travels in the notification metadata, so it keeps to its limits
+// (NOTIFICATION_CONTENT_LIMITS.METADATA_VALUE_MAX_LENGTH, no HTML tags) or the notification would be refused.
+export const ADMIN_TASK_LIMITS_V1 = {
+  SEARCH_MAX_LENGTH: 100,
+  REJECTION_REASON_MAX_LENGTH:
+    NOTIFICATION_CONTENT_LIMITS.METADATA_VALUE_MAX_LENGTH,
+  PAGE_SIZE_DEFAULT: 20,
+  PAGE_SIZE_MAX: 20,
+} as const;
+
+export interface AdminTasksParamsV1 {
+  search?: string;
+  category?: CategoryType;
+  status?: TaskStatus;
+  page?: number;
+  limit?: number;
+}
+
+export interface UpdateAdminTaskStatusDataV1 {
+  status: AdminTaskModerationStatusV1;
+  description?: string | null;
+}
+
+export interface AdminTaskModerationHostRowV1 {
+  user: { id: string; deletedAt: Date | null } | null;
+  organization: { members: { userId: string }[] } | null;
+}
+
+export interface AdminTaskModerationNotificationDataV1 {
+  taskId: string;
+  taskTitle: string;
+  status: TaskStatus;
+  rejectionReason: string | null;
+  recipientIds: string[];
+}
+
+export interface AdminTaskHostRowV1 {
+  type: HostType;
+  user: {
+    id: string;
+    name: string;
+    userProfile: { avatar: string | null } | null;
+  } | null;
+  organization: { id: string; name: string; avatarUrl: string | null } | null;
+}
+
+export interface AdminTaskPlaceRowV1 {
+  country: string;
+  region: string;
+  city: string;
+}
+
+export interface AdminTaskListRowV1 {
+  id: string;
+  title: string;
+  imageUrl: string | null;
+  status: TaskStatus;
+  categories: CategoryType[];
+  taskLocation: { name: string | null; location: AdminTaskPlaceRowV1 } | null;
+  host: AdminTaskHostRowV1;
+}
+
+export interface AdminTaskRowV1 {
+  id: string;
+  title: string;
+  description: string;
+  imageUrl: string | null;
+  status: TaskStatus;
+  rejectionReason: string | null;
+  categories: CategoryType[];
+  startDate: Date;
+  endDate: Date | null;
+  amount: number | null;
+  currentAmount: number | null;
+  currency: string | null;
+  requirements: string | null;
+  createdAt: Date;
+  taskLocation: {
+    name: string | null;
+    latitude: number | null;
+    longitude: number | null;
+    location: AdminTaskPlaceRowV1;
+  } | null;
+  host: AdminTaskHostRowV1;
+}
+
+export interface AdminTaskOrganizerV1 {
+  type: HostType;
+  id: string;
+  name: string;
+  avatar: string | null;
+}
+
+export interface AdminTaskLocationV1 {
+  name: string | null;
+  country: string | null;
+  region: string | null;
+  city: string | null;
+}
+
+export interface AdminTaskLocationDetailsV1 extends AdminTaskLocationV1 {
+  latitude: number | null;
+  longitude: number | null;
+}
+
+export interface AdminTaskDonateGoalV1 {
+  collected: number;
+  goal: number;
+  remaining: number;
+  currency: string | null;
+}
+
+export interface AdminTaskListItemV1 {
+  id: string;
+  image: string | null;
+  title: string;
+  location: AdminTaskLocationV1 | null;
+  organizedBy: AdminTaskOrganizerV1 | null;
+  status: TaskStatus;
+  categories: CategoryType[];
+}
+
+export interface AdminTaskV1 {
+  id: string;
+  image: string | null;
+  title: string;
+  description: string;
+  status: TaskStatus;
+  rejectionReason: string | null;
+  categories: CategoryType[];
+  startDate: Date;
+  endDate: Date | null;
+  location: AdminTaskLocationDetailsV1 | null;
+  organizedBy: AdminTaskOrganizerV1 | null;
+  donateGoal: AdminTaskDonateGoalV1 | null;
+  requirements: string | null;
+  createdAt: Date;
+}
+
+export interface AdminTasksPaginationV1 {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}
+
+export interface AdminTasksResponseV1 {
+  status: 'success';
+  code: SuccessCode.TASKS_RETRIEVED;
+  data: { tasks: AdminTaskListItemV1[] };
+  pagination: AdminTasksPaginationV1;
+}
+
+export interface AdminTaskResponseV1 {
+  status: 'success';
+  code: SuccessCode.TASK_RETRIEVED | SuccessCode.TASK_STATUS_UPDATED;
+  data: AdminTaskV1;
+}
+
+export interface AdminTaskDeletedResponseV1 {
+  status: 'success';
+  code: SuccessCode.TASK_DELETED;
+  data: { id: string };
+}
