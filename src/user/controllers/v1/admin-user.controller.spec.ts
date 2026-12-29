@@ -43,4 +43,23 @@ describe('AdminUserControllerV1', () => {
       SiteAdminV1Guard,
     ]);
   });
+
+  it('should serve DELETE /:id with 200 behind SiteAdminV1Guard, never public', () => {
+    const deleteHandler = Object.getOwnPropertyDescriptor(
+      AdminUserControllerV1.prototype,
+      'deleteAdminUser',
+    )?.value as object;
+
+    expect(Reflect.getMetadata(METHOD_METADATA, deleteHandler)).toBe(
+      RequestMethod.DELETE,
+    );
+    expect(Reflect.getMetadata(PATH_METADATA, deleteHandler)).toBe(':id');
+    expect(Reflect.getMetadata(HTTP_CODE_METADATA, deleteHandler)).toBe(
+      HttpStatus.OK,
+    );
+    expect(Reflect.getMetadata(GUARDS_METADATA, deleteHandler)).toEqual([
+      SiteAdminV1Guard,
+    ]);
+    expect(Reflect.getMetadata(IS_PUBLIC_KEY, deleteHandler)).toBeUndefined();
+  });
 });

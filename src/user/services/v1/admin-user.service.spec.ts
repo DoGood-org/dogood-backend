@@ -1,6 +1,7 @@
+import { HttpStatus } from '@nestjs/common';
 import { Prisma, SiteRole, UserStatus } from '@prisma/client';
 import { PrismaService } from '@database/prisma.service';
-import { SuccessCode } from '@shared/constants/api-codes';
+import { ErrorCode, SuccessCode } from '@shared/constants/api-codes';
 import { AdminUserSortFieldV1 } from 'src/user/interfaces/user';
 import { UserMapperV1 } from 'src/user/mappers/v1/user.mapper';
 import { AdminUserServiceV1 } from 'src/user/services/v1/admin-user.service';
@@ -10,7 +11,10 @@ describe('AdminUserServiceV1', () => {
     user: {
       count: jest.fn(),
       findMany: jest.fn(),
+      update: jest.fn(),
     },
+    task: { updateMany: jest.fn() },
+    refreshToken: { updateMany: jest.fn() },
     $transaction: jest.fn(),
   };
   const service = new AdminUserServiceV1(
@@ -222,6 +226,81 @@ describe('AdminUserServiceV1', () => {
         hasNextPage: false,
         hasPreviousPage: true,
       });
+    });
+  });
+
+  describe('deleteAdminUser', () => {
+    beforeEach(() => {
+      prisma.user.update.mockReturnValue('user-query');
+      prisma.task.updateMany.mockReturnValue('task-query');
+      prisma.refreshToken.updateMany.mockReturnValue('token-query');
+      prisma.$transaction.mockResolvedValue([]);
+    });
+
+    it('should soft-delete the user and hosted tasks and revoke the sessions in one transaction', async () => {
+      await expect(
+        service.deleteAdminUser('user-1', 'admin-1'),
+      ).resolves.toEqual({ status: 'success', code: SuccessCode.USER_DELETED });
+
+      const [[{ data }]] = prisma.user.update.mock.calls as [
+        [{ data: { deletedAt: Date } }],
+      ];
+      const { deletedAt } = data;
+
+      expect(deletedAt).toBeInstanceOf(Date);
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-1', deletedAt: null },
+        data: { deletedAt },
+        select: { id: true },
+      });
+      expect(prisma.task.updateMany).toHaveBeenCalledWith({
+        where: { host: { userId: 'user-1' }, deletedAt: null },
+        data: { deletedAt },
+      });
+      expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
+        where: { userId: 'user-1', revokedAt: null },
+        data: { revokedAt: deletedAt },
+      });
+      expect(prisma.$transaction).toHaveBeenCalledWith([
+        'user-query',
+        'task-query',
+        'token-query',
+      ]);
+    });
+
+    it('should refuse to delete the admin themselves with 403 before any query', async () => {
+      await expect(
+        service.deleteAdminUser('admin-1', 'admin-1'),
+      ).rejects.toMatchObject({
+        status: HttpStatus.FORBIDDEN,
+        response: { code: ErrorCode.FORBIDDEN },
+      });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('should answer 404 for a missing or already deleted user', async () => {
+      prisma.$transaction.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('not found', {
+          code: 'P2025',
+          clientVersion: 'test',
+        }),
+      );
+
+      await expect(
+        service.deleteAdminUser('user-1', 'admin-1'),
+      ).rejects.toMatchObject({
+        status: HttpStatus.NOT_FOUND,
+        response: { code: ErrorCode.USER_NOT_FOUND },
+      });
+    });
+
+    it('should propagate any other failure', async () => {
+      const failure = new Error('db down');
+      prisma.$transaction.mockRejectedValue(failure);
+
+      await expect(service.deleteAdminUser('user-1', 'admin-1')).rejects.toBe(
+        failure,
+      );
     });
   });
 });
