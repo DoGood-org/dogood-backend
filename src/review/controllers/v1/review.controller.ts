@@ -29,7 +29,7 @@ import { UpdateReviewRequestDtoV1 } from 'src/review/dtos/requests/v1/update-rev
 import { ReviewAdminV1Guard } from 'src/review/guards/review-admin-v1.guard';
 import {
   AdminReviewListItemV1,
-  AdminReviewListV1,
+  AdminReviewsResponseV1,
   PlatformReviewListV1,
   ReviewDeletedResponseV1,
   ReviewListV1,
@@ -63,19 +63,19 @@ export class ReviewControllerV1 {
   @ApiOkResponse({
     type: GetAdminReviewsResponseDtoV1,
     description:
-      'Every review matching all given filters, newest first (ties by id); deleted reviews are left out. ' +
-      'No pagination.',
+      'A page of reviews matching all given filters, newest first (ties by id); deleted reviews are left out. ' +
+      '`pagination.total` counts the filtered reviews. A page past the end is an empty list.',
   })
   @ApiBadRequestResponse({
     type: ValidationErrorResponseDto,
     description:
       'Invalid query: unknown type / status, target_id not a UUID, rating outside 1..5, ' +
-      'a date that is not ISO, finishTo earlier than startFrom, a blank search. ' +
+      'a date that is not ISO, finishTo earlier than startFrom, a blank search, page < 1, limit outside 1..20. ' +
       '`errors[].path[0]` names the field.',
   })
   async getAdminReviews(
     @Query() query: GetAdminReviewsRequestDtoV1,
-  ): Promise<ReviewResponseV1<AdminReviewListV1>> {
+  ): Promise<AdminReviewsResponseV1> {
     return await this.reviewService.getAdminReviews(query);
   }
 

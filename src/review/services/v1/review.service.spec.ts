@@ -20,6 +20,7 @@ import { ReviewServiceV1 } from 'src/review/services/v1/review.service';
 const reviewDelegate = (): Record<string, jest.Mock> => ({
   findFirst: jest.fn(),
   findMany: jest.fn(),
+  count: jest.fn(),
   create: jest.fn(),
   update: jest.fn(),
   delete: jest.fn(),
@@ -543,6 +544,17 @@ describe('ReviewServiceV1', () => {
   });
 
   describe('getAdminReviews', () => {
+    beforeEach(() => {
+      for (const delegate of [
+        prisma.userReview,
+        prisma.organizationReview,
+        prisma.taskReview,
+        prisma.systemReview,
+      ]) {
+        delegate.count.mockResolvedValue(1);
+      }
+    });
+
     it('should filter user reviews by target_id and status', async () => {
       prisma.userReview.findMany.mockResolvedValue([]);
 
@@ -559,6 +571,8 @@ describe('ReviewServiceV1', () => {
           deletedAt: null,
         },
         orderBy: listOrderBy,
+        skip: 0,
+        take: 20,
         select: {
           ...reviewSelect,
           targetUserId: true,
@@ -662,6 +676,7 @@ describe('ReviewServiceV1', () => {
       expect(prisma.taskReview.findMany).toHaveBeenCalledWith({
         where: { status: ReviewStatus.PENDING, deletedAt: null },
         orderBy: listOrderBy,
+        take: 20,
         select: {
           ...reviewSelect,
           taskId: true,
@@ -697,6 +712,17 @@ describe('ReviewServiceV1', () => {
     beforeEach(() => {
       for (const delegate of delegates()) {
         delegate.findMany.mockResolvedValue([]);
+        delegate.count.mockResolvedValue(1);
+      }
+    });
+
+    it('should count every table with the very same filter it lists with', async () => {
+      await service.getAdminReviews({ rating: 4, startFrom, search: 'john' });
+
+      for (const delegate of delegates()) {
+        expect(delegate.count).toHaveBeenCalledWith({
+          where: whereOf(delegate),
+        });
       }
     });
 
@@ -900,6 +926,107 @@ describe('ReviewServiceV1', () => {
         code: SuccessCode.REVIEWS_RETRIEVED,
         data: { reviews: [] },
       });
+    });
+  });
+
+  describe('getAdminReviews pagination', () => {
+    const mockTotals = (
+      user: number,
+      organization: number,
+      task: number,
+      platform: number,
+    ): void => {
+      prisma.userReview.count.mockResolvedValue(user);
+      prisma.organizationReview.count.mockResolvedValue(organization);
+      prisma.taskReview.count.mockResolvedValue(task);
+      prisma.systemReview.count.mockResolvedValue(platform);
+    };
+
+    it('should page a single table in the database and count only it', async () => {
+      prisma.userReview.count.mockResolvedValue(45);
+      prisma.userReview.findMany.mockResolvedValue([]);
+
+      const result = await service.getAdminReviews({
+        type: AdminReviewTypeV1.USER,
+        target_id: targetUserId,
+        page: 3,
+        limit: 10,
+      });
+
+      expect(prisma.userReview.count).toHaveBeenCalledWith({
+        where: { targetUserId, deletedAt: null },
+      });
+      expect(prisma.userReview.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ skip: 20, take: 10 }),
+      );
+      expect(prisma.organizationReview.count).not.toHaveBeenCalled();
+      expect(result.pagination).toEqual({
+        total: 45,
+        page: 3,
+        limit: 10,
+        totalPages: 5,
+        hasNextPage: true,
+        hasPreviousPage: true,
+      });
+    });
+
+    it('should cut the page after merging all four tables', async () => {
+      mockTotals(3, 1, 0, 1);
+      prisma.userReview.findMany.mockResolvedValue([
+        adminListRecord('u1', '2026-09-25T00:00:00Z'),
+        adminListRecord('u2', '2026-09-23T00:00:00Z'),
+        adminListRecord('u3', '2026-09-21T00:00:00Z'),
+      ]);
+      prisma.organizationReview.findMany.mockResolvedValue([
+        adminListRecord('o1', '2026-09-24T00:00:00Z'),
+      ]);
+      prisma.taskReview.findMany.mockResolvedValue([]);
+      prisma.systemReview.findMany.mockResolvedValue([
+        adminListRecord('p1', '2026-09-22T00:00:00Z'),
+      ]);
+
+      const result = await service.getAdminReviews({ page: 2, limit: 2 });
+
+      expect(result.data.reviews.map(({ id }) => id)).toEqual(['u2', 'p1']);
+      expect(result.pagination).toEqual({
+        total: 5,
+        page: 2,
+        limit: 2,
+        totalPages: 3,
+        hasNextPage: true,
+        hasPreviousPage: true,
+      });
+
+      for (const delegate of [
+        prisma.userReview,
+        prisma.organizationReview,
+        prisma.taskReview,
+        prisma.systemReview,
+      ]) {
+        const [[query]] = delegate.findMany.mock.calls as [
+          [{ skip?: number; take?: number }],
+        ];
+
+        expect(query.skip).toBeUndefined();
+        expect(query.take).toBe(4);
+      }
+    });
+
+    it('should answer an empty page past the end without reading rows', async () => {
+      mockTotals(1, 1, 1, 1);
+
+      const result = await service.getAdminReviews({ page: 2 });
+
+      expect(result.data.reviews).toEqual([]);
+      expect(result.pagination).toEqual({
+        total: 4,
+        page: 2,
+        limit: 20,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPreviousPage: true,
+      });
+      expect(prisma.userReview.findMany).not.toHaveBeenCalled();
     });
   });
 

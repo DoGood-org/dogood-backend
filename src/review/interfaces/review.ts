@@ -54,6 +54,13 @@ export interface AdminReviewsParamsV1 {
   startFrom?: Date;
   finishTo?: Date;
   search?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface AdminReviewPageWindowV1 {
+  skip?: number;
+  take?: number;
 }
 
 export interface AdminReviewFiltersV1 {
@@ -230,6 +237,19 @@ export interface ReviewResponseV1<T> {
   status: 'success';
   code: SuccessCode;
   data: T;
+}
+
+export interface AdminReviewsPaginationV1 {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}
+
+export interface AdminReviewsResponseV1 extends ReviewResponseV1<AdminReviewListV1> {
+  pagination: AdminReviewsPaginationV1;
 }
 
 export interface ReviewDeletedResponseV1 {
