@@ -152,6 +152,28 @@ describe('getAdminReviewsRequestSchemaV1', () => {
     });
   });
 
+  describe('page and limit', () => {
+    it('should coerce the query strings', () => {
+      expect(
+        getAdminReviewsRequestSchemaV1.parse({ page: '2', limit: '20' }),
+      ).toEqual({ page: 2, limit: 20 });
+    });
+
+    it.each(['0', '-1', '1.5', 'abc', ''])(
+      'should reject the page %p',
+      (page) => {
+        expect(issuePaths({ page })).toEqual([['page']]);
+      },
+    );
+
+    it.each(['0', '21', '1.5', 'abc', ''])(
+      'should reject the limit %p',
+      (limit) => {
+        expect(issuePaths({ limit })).toEqual([['limit']]);
+      },
+    );
+  });
+
   it('should parse every filter together', () => {
     expect(
       getAdminReviewsRequestSchemaV1.parse({

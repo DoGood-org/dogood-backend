@@ -14,6 +14,7 @@ import {
   ReviewV1,
   UpdatedReviewRecordV1,
   UpdatedReviewV1,
+  AdminReviewsResponseV1,
 } from 'src/review/interfaces/review';
 
 const PLATFORM_TARGET_NAME = 'Platform';
@@ -22,6 +23,27 @@ const PLATFORM_TARGET_NAME = 'Platform';
 export class ReviewMapperV1 {
   toReviewResponse<T>(data: T, code: SuccessCode): ReviewResponseV1<T> {
     return { status: 'success', code, data };
+  }
+
+  toAdminReviewsResponse(
+    reviews: AdminReviewListItemV1[],
+    total: number,
+    page: number,
+    limit: number,
+  ): AdminReviewsResponseV1 {
+    const totalPages = Math.ceil(total / limit);
+
+    return {
+      ...this.toReviewResponse({ reviews }, SuccessCode.REVIEWS_RETRIEVED),
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1,
+      },
+    };
   }
 
   toReview(targetType: ReviewTargetTypeV1, record: ReviewRecordV1): ReviewV1 {

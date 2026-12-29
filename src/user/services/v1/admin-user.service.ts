@@ -1,10 +1,13 @@
-import { Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '@database/prisma.service';
+import { ErrorCode } from '@shared/constants/api-codes';
+import { V1ApiException } from '@shared/exceptions/v1-api.exception';
 import {
   AdminUserSortFieldV1,
   AdminUsersParamsV1,
   AdminUsersResponseV1,
+  UserDeletedResponseV1,
 } from 'src/user/interfaces/user';
 import { UserMapperV1 } from 'src/user/mappers/v1/user.mapper';
 
@@ -65,5 +68,56 @@ export class AdminUserServiceV1 {
     ]);
 
     return this.userMapper.toAdminUsersResponse(users, total, page, limit);
+  }
+
+  // NOTE: soft delete, unlike `DELETE /user/profile`. Hosted tasks go with the user (as there), and the refresh
+  // tokens are revoked so every session ends; the row keeps its unique email, so the address stays taken.
+  async deleteAdminUser(
+    id: string,
+    adminId: string,
+  ): Promise<UserDeletedResponseV1> {
+    if (id === adminId) {
+      throw new V1ApiException(
+        HttpStatus.FORBIDDEN,
+        'You cannot delete your own account',
+        ErrorCode.FORBIDDEN,
+      );
+    }
+
+    const now = new Date();
+
+    try {
+      await this.prisma.$transaction([
+        this.prisma.user.update({
+          where: { id, deletedAt: null },
+          data: { deletedAt: now },
+          select: { id: true },
+        }),
+        this.prisma.task.updateMany({
+          where: { host: { userId: id }, deletedAt: null },
+          data: { deletedAt: now },
+        }),
+        this.prisma.refreshToken.updateMany({
+          where: { userId: id, revokedAt: null },
+          data: { revokedAt: now },
+        }),
+      ]);
+    } catch (error) {
+      // NOTE: P2025 — no such user, or already deleted; the whole transaction is rolled back.
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2025'
+      ) {
+        throw new V1ApiException(
+          HttpStatus.NOT_FOUND,
+          'User not found',
+          ErrorCode.USER_NOT_FOUND,
+        );
+      }
+
+      throw error;
+    }
+
+    return this.userMapper.toUserDeletedResponse();
   }
 }

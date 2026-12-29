@@ -15,7 +15,7 @@ const isoDateOrDateTimeSchema = z.union([
 
 // NOTE: legacy nested these under a `query` key that `req.query` never has, so the route always
 // answered 400; the flat shape is the intended contract (task Decision 1).
-// `rating`, `startFrom`, `finishTo` and `search` are not in legacy; added for the admin panel.
+// `rating`, `startFrom`, `finishTo`, `search`, `page` and `limit` are not in legacy; added for the admin panel.
 // A bare date in `finishTo` covers the whole UTC day, so `startFrom=finishTo=<day>` finds that day.
 export const getAdminReviewsRequestSchemaV1 = z
   .object({
@@ -84,6 +84,19 @@ export const getAdminReviewsRequestSchemaV1 = z
         'Case-insensitive substring of the comment, the author user name or the author organization name; ' +
           'trimmed, must not be blank.',
       ),
+    page: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .optional()
+      .describe('Page number, from 1. Default 1.'),
+    limit: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(20)
+      .optional()
+      .describe('Reviews per page, 1..20. Default 20.'),
   })
   .superRefine((query, ctx) => {
     const { startFrom, finishTo } = query;
