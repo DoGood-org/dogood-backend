@@ -13,7 +13,17 @@ const createUserReportRequestSchemaV1 = z.object({
     .enum(UserReportReason)
     .describe(
       '`ADULT_CONTENT_PHOTO` — 18+ photo; `INAPPROPRIATE_NICKNAME` — unacceptable nickname; ' +
-        '`PROFANE_DESCRIPTION` — profanity in the profile description.',
+        '`PROFANE_DESCRIPTION` — profanity in the profile description; ' +
+        '`FAKE_IDENTITY` — fake identity or impersonation; ' +
+        '`UNDERAGE_OR_COMPROMISED_ACCOUNT` — underage user or compromised account; ' +
+        '`FRAUD_SCAM_OR_PHISHING` — fraud, scams or phishing; ' +
+        '`SPAM` — spam or unwanted promotion; ' +
+        '`HARASSMENT_OR_THREATS` — harassment, bullying or threats; ' +
+        '`HATE_SPEECH_OR_DISCRIMINATION` — hate speech or discrimination; ' +
+        '`INAPPROPRIATE_CONTENT` — inappropriate, sexual or violent content; ' +
+        '`ILLEGAL_ACTIVITY` — illegal activity, exploitation or safety concerns; ' +
+        '`PRIVACY_OR_IP_VIOLATION` — privacy or intellectual property violations; ' +
+        '`OTHER` — other violation or concern.',
     ),
 });
 

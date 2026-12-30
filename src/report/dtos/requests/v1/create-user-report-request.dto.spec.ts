@@ -14,12 +14,22 @@ describe('CreateUserReportRequestDtoV1', () => {
     CreateUserReportRequestDtoV1.schema.safeParse(body);
 
   describe('reason', () => {
-    it('should offer exactly the three agreed reasons', () => {
+    it('should offer exactly the agreed reasons', () => {
       expect(Object.values(UserReportReason).sort()).toEqual(
         [
           'ADULT_CONTENT_PHOTO',
           'INAPPROPRIATE_NICKNAME',
           'PROFANE_DESCRIPTION',
+          'FAKE_IDENTITY',
+          'UNDERAGE_OR_COMPROMISED_ACCOUNT',
+          'FRAUD_SCAM_OR_PHISHING',
+          'SPAM',
+          'HARASSMENT_OR_THREATS',
+          'HATE_SPEECH_OR_DISCRIMINATION',
+          'INAPPROPRIATE_CONTENT',
+          'ILLEGAL_ACTIVITY',
+          'PRIVACY_OR_IP_VIOLATION',
+          'OTHER',
         ].sort(),
       );
     });
@@ -35,9 +45,9 @@ describe('CreateUserReportRequestDtoV1', () => {
       ['missing', undefined],
       ['null', null],
       ['empty', ''],
-      ['unknown', 'SPAM'],
+      ['unknown', 'BORING_PROFILE'],
       ['lower case', 'adult_content_photo'],
-      ['a human label', 'photo 18+'],
+      ['a human label', 'Spam or unwanted promotion'],
       ['a number', 0],
       ['an array of reasons', [UserReportReason.ADULT_CONTENT_PHOTO]],
     ])('should reject a %s reason', (_label, reason: unknown) => {

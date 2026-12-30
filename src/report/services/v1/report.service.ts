@@ -1,5 +1,10 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { BlockType, Prisma, UserStatus } from '@prisma/client';
+import {
+  BlockType,
+  Prisma,
+  UserReportReason,
+  UserStatus,
+} from '@prisma/client';
 import { PrismaService } from '@database/prisma.service';
 import { ErrorCode } from '@shared/constants/api-codes';
 import { V1ApiException } from '@shared/exceptions/v1-api.exception';
@@ -22,6 +27,16 @@ export class ReportServiceV1 {
     data: CreateUserReportDataV1,
   ): Promise<UserReportResponseV1> {
     const { targetUserId, reason } = data;
+
+    // NOTE: the DTO already refuses an unknown reason; this guards callers that bypass HTTP validation, where
+    // Prisma would fail with a 500 instead.
+    if (!Object.values(UserReportReason).includes(reason)) {
+      throw new V1ApiException(
+        HttpStatus.BAD_REQUEST,
+        'Invalid report reason',
+        ErrorCode.USER_REPORT_REASON_INVALID,
+      );
+    }
 
     if (targetUserId === authorUserId) {
       throw new V1ApiException(

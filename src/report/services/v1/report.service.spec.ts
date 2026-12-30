@@ -185,6 +185,29 @@ describe('ReportServiceV1', () => {
       });
     });
 
+    describe('a reason that is not on the list', () => {
+      it.each(['BORING_PROFILE', 'spam', '', undefined, null])(
+        'should refuse %p with 400 USER_REPORT_REASON_INVALID before any query',
+        async (reason) => {
+          const error = await catchV1Exception(
+            service.createUserReport(authorUserId, {
+              targetUserId,
+              reason,
+            } as unknown as CreateUserReportDataV1),
+          );
+
+          expectV1Error(
+            error,
+            HttpStatus.BAD_REQUEST,
+            ErrorCode.USER_REPORT_REASON_INVALID,
+            'Invalid report reason',
+          );
+          expect(prisma.user.findFirst).not.toHaveBeenCalled();
+          expect(prisma.userReport.create).not.toHaveBeenCalled();
+        },
+      );
+    });
+
     describe('a report on yourself', () => {
       it.each(Object.values(UserReportReason))(
         'should be refused with 400 USER_REPORT_SELF_FORBIDDEN for reason %s',
