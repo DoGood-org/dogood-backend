@@ -44,6 +44,25 @@ describe('AdminUserControllerV1', () => {
     ]);
   });
 
+  it('should serve PATCH /:id with 200 behind SiteAdminV1Guard, never public', () => {
+    const patchHandler = Object.getOwnPropertyDescriptor(
+      AdminUserControllerV1.prototype,
+      'updateAdminUserRole',
+    )?.value as object;
+
+    expect(Reflect.getMetadata(METHOD_METADATA, patchHandler)).toBe(
+      RequestMethod.PATCH,
+    );
+    expect(Reflect.getMetadata(PATH_METADATA, patchHandler)).toBe(':id');
+    expect(Reflect.getMetadata(HTTP_CODE_METADATA, patchHandler)).toBe(
+      HttpStatus.OK,
+    );
+    expect(Reflect.getMetadata(GUARDS_METADATA, patchHandler)).toEqual([
+      SiteAdminV1Guard,
+    ]);
+    expect(Reflect.getMetadata(IS_PUBLIC_KEY, patchHandler)).toBeUndefined();
+  });
+
   it('should serve DELETE /:id with 200 behind SiteAdminV1Guard, never public', () => {
     const deleteHandler = Object.getOwnPropertyDescriptor(
       AdminUserControllerV1.prototype,

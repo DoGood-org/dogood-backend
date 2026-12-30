@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { SuccessCode } from '@shared/constants/api-codes';
 import {
+  AdminUserResponseV1,
   AdminUserRowV1,
   AdminUsersResponseV1,
   AdminUserV1,
@@ -194,6 +195,13 @@ export class UserMapperV1 {
         hasPreviousPage: page > 1,
       },
     };
+  }
+
+  toUserRoleUpdatedResponse(row: AdminUserRowV1): AdminUserResponseV1 {
+    return this.toUserResponse(
+      { user: this.toAdminUser(row) },
+      SuccessCode.USER_ROLE_UPDATED,
+    );
   }
 
   toAdminUser(row: AdminUserRowV1): AdminUserV1 {

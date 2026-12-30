@@ -67,6 +67,10 @@ export interface AdminUsersParamsV1 {
   limit?: number;
 }
 
+export interface UpdateAdminUserDataV1 {
+  role: SiteRole;
+}
+
 // ---------- prisma rows ----------
 
 export interface UserProfileRowV1 {
@@ -379,6 +383,8 @@ export interface AdminUsersResponseV1 extends UserResponseV1<{
 }> {
   pagination: AdminUsersPaginationV1;
 }
+
+export type AdminUserResponseV1 = UserResponseV1<{ user: AdminUserV1 }>;
 
 export interface UserResponseV1<T> {
   status: 'success';

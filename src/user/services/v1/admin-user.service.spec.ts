@@ -229,6 +229,95 @@ describe('AdminUserServiceV1', () => {
     });
   });
 
+  describe('updateAdminUserRole', () => {
+    it.each([SiteRole.ADMIN, SiteRole.USER])(
+      'should set the role %s of another live user and return the user',
+      async (role) => {
+        prisma.user.update.mockResolvedValue({
+          id: 'user-1',
+          name: 'Ann',
+          email: 'ann@mail.com',
+          role,
+          status: UserStatus.ACTIVE,
+          createdAt,
+          userProfile: null,
+        });
+
+        await expect(
+          service.updateAdminUserRole('user-1', 'admin-1', { role }),
+        ).resolves.toEqual({
+          status: 'success',
+          code: SuccessCode.USER_ROLE_UPDATED,
+          data: {
+            user: {
+              id: 'user-1',
+              name: 'Ann',
+              email: 'ann@mail.com',
+              role,
+              status: UserStatus.ACTIVE,
+              avatar: null,
+              createdAt,
+            },
+          },
+        });
+        expect(prisma.user.update).toHaveBeenCalledWith({
+          where: { id: 'user-1', deletedAt: null },
+          data: { role },
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            role: true,
+            status: true,
+            createdAt: true,
+            userProfile: { select: { avatar: true } },
+          },
+        });
+      },
+    );
+
+    it('should refuse to change the own role with 403 before any query', async () => {
+      await expect(
+        service.updateAdminUserRole('admin-1', 'admin-1', {
+          role: SiteRole.USER,
+        }),
+      ).rejects.toMatchObject({
+        status: HttpStatus.FORBIDDEN,
+        response: { code: ErrorCode.FORBIDDEN },
+      });
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('should answer 404 for a missing or deleted user', async () => {
+      prisma.user.update.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('not found', {
+          code: 'P2025',
+          clientVersion: 'test',
+        }),
+      );
+
+      await expect(
+        service.updateAdminUserRole('user-1', 'admin-1', {
+          role: SiteRole.ADMIN,
+        }),
+      ).rejects.toMatchObject({
+        status: HttpStatus.NOT_FOUND,
+        response: { code: ErrorCode.USER_NOT_FOUND },
+      });
+    });
+
+    it('should propagate any other failure', async () => {
+      const failure = new Error('db down');
+      prisma.user.update.mockRejectedValue(failure);
+
+      await expect(
+        service.updateAdminUserRole('user-1', 'admin-1', {
+          role: SiteRole.ADMIN,
+        }),
+      ).rejects.toBe(failure);
+    });
+  });
+
   describe('deleteAdminUser', () => {
     beforeEach(() => {
       prisma.user.update.mockReturnValue('user-query');
