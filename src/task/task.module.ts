@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '@database/database.module';
-import { SiteAdminV1Guard } from '@shared/guards/site-admin-v1.guard';
+import { SiteModeratorV1Guard } from '@shared/guards/site-moderator-v1.guard';
 import { HostModule } from 'src/host/host.module';
 import { LocationModule } from 'src/location/location.module';
 import { NotificationModule } from 'src/notification/notification.module';
@@ -48,7 +48,7 @@ import { UserModule } from 'src/user/user.module';
     TaskMapperV1,
     AdminTaskServiceV1,
     AdminTaskMapperV1,
-    SiteAdminV1Guard,
+    SiteModeratorV1Guard,
     TaskMapperV2,
     TaskAccessService,
     TaskGeoSearchService,

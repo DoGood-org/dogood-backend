@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { SiteRole, TaskStatus } from '@prisma/client';
+import { TaskStatus } from '@prisma/client';
 import { PrismaService } from '@database/prisma.service';
+import { SITE_MODERATION_ROLES } from '@shared/constants/site-roles';
 import { OrganizationAccessService } from 'src/organization/services/organization-access.service';
 import {
   TaskHostAccess,
@@ -43,14 +44,14 @@ export class TaskAccessService {
     };
   }
 
-  // NOTE: the site admin short-circuit runs before the task lookup, exactly like the legacy
+  // NOTE: the site admin / moderator short-circuit runs before the task lookup, exactly like the legacy
   // authorizeTaskUpdate middleware — a missing task is answered by the handler, not by the guard.
   async checkTaskModifyAccess(
     userId: string,
     siteRole: string,
     taskId: string,
   ): Promise<TaskModifyAccessResult> {
-    if (siteRole === SiteRole.ADMIN) {
+    if (SITE_MODERATION_ROLES.includes(siteRole)) {
       return TaskModifyAccessResult.ALLOWED;
     }
 
@@ -79,7 +80,7 @@ export class TaskAccessService {
       return TaskStatusAccessResult.TASK_NOT_FOUND;
     }
 
-    if (siteRole === SiteRole.ADMIN) {
+    if (SITE_MODERATION_ROLES.includes(siteRole)) {
       return TaskStatusAccessResult.ALLOWED;
     }
 

@@ -18,7 +18,7 @@ import {
   getSchemaPath,
 } from '@nestjs/swagger';
 import { AuthV1 } from '@shared/decorators/auth-v1.decorator';
-import { SiteAdminV1Guard } from '@shared/guards/site-admin-v1.guard';
+import { SiteModeratorV1Guard } from '@shared/guards/site-moderator-v1.guard';
 import {
   ValidationErrorResponseDto,
   V1ErrorResponseDto,
@@ -30,7 +30,7 @@ import { AdminUserReportsResponseV1 } from 'src/report/interfaces/report';
 import { AdminReportServiceV1 } from 'src/report/services/v1/admin-report.service';
 
 @AuthV1()
-@UseGuards(SiteAdminV1Guard)
+@UseGuards(SiteModeratorV1Guard)
 @ApiExtraModels(V1ErrorResponseDto, V1SuspendedResponseDto)
 @Controller({ path: 'admin/users/:id/reports', version: '1' })
 export class AdminUserReportsControllerV1 {
@@ -64,7 +64,7 @@ export class AdminUserReportsControllerV1 {
       ],
     },
     description:
-      'Not a site admin (code `FORBIDDEN`, "Forbidden: Admin access required"), ' +
+      'Not a site moderator or admin (code `FORBIDDEN`, "Forbidden: Moderator access required"), ' +
       'email not verified (`AUTH_EMAIL_NOT_VERIFIED`), or the account is banned ' +
       '(`USER_WAS_BANNED` with `bannedUser`; the auth cookies are cleared).',
   })

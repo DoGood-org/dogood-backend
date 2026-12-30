@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common/constants';
 import { IS_AUTH_V1_KEY } from '@shared/decorators/auth-v1.decorator';
 import { IS_PUBLIC_KEY } from '@shared/decorators/public.decorator';
-import { SiteAdminV1Guard } from '@shared/guards/site-admin-v1.guard';
+import { SiteModeratorV1Guard } from '@shared/guards/site-moderator-v1.guard';
 import { AdminUserReportsControllerV1 } from 'src/report/controllers/v1/admin-user-reports.controller';
 
 // NOTE: `jose` ships ESM only, which Jest does not transform; the tokens are not used here.
@@ -38,13 +38,13 @@ describe('AdminUserReportsControllerV1', () => {
     );
   });
 
-  it('should be open to site admins only', () => {
+  it('should be open to site moderators and admins only', () => {
     expect(
       Reflect.getMetadata(IS_AUTH_V1_KEY, AdminUserReportsControllerV1),
     ).toBe(true);
     expect(
       Reflect.getMetadata(GUARDS_METADATA, AdminUserReportsControllerV1),
-    ).toEqual([SiteAdminV1Guard]);
+    ).toEqual([SiteModeratorV1Guard]);
 
     for (const target of [AdminUserReportsControllerV1, handler]) {
       expect(Reflect.getMetadata(IS_PUBLIC_KEY, target)).toBeUndefined();

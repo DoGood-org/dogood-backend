@@ -45,12 +45,15 @@ describe('TaskAccessService', () => {
   });
 
   describe('checkTaskModifyAccess', () => {
-    it('should let a site admin through without reading the task', async () => {
-      await expect(
-        service.checkTaskModifyAccess(userId, SiteRole.ADMIN, taskId),
-      ).resolves.toBe(TaskModifyAccessResult.ALLOWED);
-      expect(prisma.task.findFirst).not.toHaveBeenCalled();
-    });
+    it.each([SiteRole.ADMIN, SiteRole.MODERATOR])(
+      'should let a site %s through without reading the task',
+      async (role) => {
+        await expect(
+          service.checkTaskModifyAccess(userId, role, taskId),
+        ).resolves.toBe(TaskModifyAccessResult.ALLOWED);
+        expect(prisma.task.findFirst).not.toHaveBeenCalled();
+      },
+    );
 
     it('should report a missing task', async () => {
       prisma.task.findFirst.mockResolvedValue(null);
@@ -68,6 +71,14 @@ describe('TaskAccessService', () => {
       ).resolves.toBe(TaskModifyAccessResult.ALLOWED);
     });
 
+    it('should give site support no more access than a regular user', async () => {
+      mockUserHostedTask();
+
+      await expect(
+        service.checkTaskModifyAccess('support-id', SiteRole.SUPPORT, taskId),
+      ).resolves.toBe(TaskModifyAccessResult.NOT_AUTHORIZED);
+    });
+
     it('should reject a removed organization moderator', async () => {
       mockOrganizationHostedTask();
       prisma.userOrganization.findFirst.mockResolvedValue(null);
@@ -79,18 +90,21 @@ describe('TaskAccessService', () => {
   });
 
   describe('checkTaskStatusAccess', () => {
-    it('should let a site admin set any status', async () => {
-      mockUserHostedTask();
+    it.each([SiteRole.ADMIN, SiteRole.MODERATOR])(
+      'should let a site %s set any status',
+      async (role) => {
+        mockUserHostedTask();
 
-      await expect(
-        service.checkTaskStatusAccess(
-          'admin-id',
-          SiteRole.ADMIN,
-          taskId,
-          TaskStatus.IN_PROGRESS,
-        ),
-      ).resolves.toBe(TaskStatusAccessResult.ALLOWED);
-    });
+        await expect(
+          service.checkTaskStatusAccess(
+            'admin-id',
+            role,
+            taskId,
+            TaskStatus.IN_PROGRESS,
+          ),
+        ).resolves.toBe(TaskStatusAccessResult.ALLOWED);
+      },
+    );
 
     it('should report a missing task before checking the site role', async () => {
       prisma.task.findFirst.mockResolvedValue(null);

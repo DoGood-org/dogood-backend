@@ -19,6 +19,8 @@ enum MembershipStatus {
 enum SiteRole {
   ADMIN
   USER
+  MODERATOR
+  SUPPORT
 }
 
 enum UserStatus {

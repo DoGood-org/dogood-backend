@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '@database/database.module';
-import { SiteAdminV1Guard } from '@shared/guards/site-admin-v1.guard';
+import { SiteModeratorV1Guard } from '@shared/guards/site-moderator-v1.guard';
 import { AdminReportControllerV1 } from 'src/report/controllers/v1/admin-report.controller';
 import { ReportControllerV1 } from 'src/report/controllers/v1/report.controller';
 import { ReportMapperV1 } from 'src/report/mappers/v1/report.mapper';
@@ -20,7 +20,7 @@ import { UserModule } from 'src/user/user.module';
     ReportServiceV1,
     AdminReportServiceV1,
     ReportMapperV1,
-    SiteAdminV1Guard,
+    SiteModeratorV1Guard,
   ],
 })
 export class ReportModule {}

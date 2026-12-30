@@ -11,21 +11,27 @@ describe('ReviewAdminV1Guard', () => {
       }),
     }) as unknown as ExecutionContext;
 
-  it('should let a site admin through', () => {
-    expect(guard.canActivate(contextFor(SiteRole.ADMIN))).toBe(true);
-  });
+  it.each([SiteRole.ADMIN, SiteRole.MODERATOR])(
+    'should let %s through',
+    (role) => {
+      expect(guard.canActivate(contextFor(role))).toBe(true);
+    },
+  );
 
-  it('should answer a regular user with the codeless legacy 403', () => {
-    expect(() => guard.canActivate(contextFor(SiteRole.USER))).toThrow(
-      expect.objectContaining({
-        status: HttpStatus.FORBIDDEN,
-        response: {
-          status: 'error',
-          statusCode: HttpStatus.FORBIDDEN,
-          code: null,
-          message: 'Access denied. Admins only.',
-        },
-      }),
-    );
-  });
+  it.each([SiteRole.SUPPORT, SiteRole.USER])(
+    'should answer %s with the codeless legacy 403',
+    (role) => {
+      expect(() => guard.canActivate(contextFor(role))).toThrow(
+        expect.objectContaining({
+          status: HttpStatus.FORBIDDEN,
+          response: {
+            status: 'error',
+            statusCode: HttpStatus.FORBIDDEN,
+            code: null,
+            message: 'Access denied. Admins only.',
+          },
+        }),
+      );
+    },
+  );
 });

@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
 import { Public } from '@shared/decorators/public.decorator';
-import { SiteAdminV1Guard } from '@shared/guards/site-admin-v1.guard';
+import { SiteSupportV1Guard } from '@shared/guards/site-support-v1.guard';
 import { CreateSupportMessageRequestDtoV1 } from 'src/support/dtos/requests/v1/create-support-message-request.dto';
 import {
   SupportMessageV1,
@@ -22,7 +22,7 @@ import {
   SupportMessagesResponseDtoV1,
 } from 'src/support/dtos/responses/v1/support-message-response.dto';
 
-// NOTE: legacy mounted every route without authenticateUser; reads are admin-only
+// NOTE: legacy mounted every route without authenticateUser; reads are staff-only (support, moderator, admin)
 // because they expose every sender's email, creating a message stays public.
 @Controller({ path: 'support', version: '1' })
 export class SupportControllerV1 {
@@ -39,7 +39,7 @@ export class SupportControllerV1 {
   }
 
   @Get()
-  @UseGuards(SiteAdminV1Guard)
+  @UseGuards(SiteSupportV1Guard)
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: SupportMessagesResponseDtoV1 })
   async getSupportMessages(): Promise<SupportResponseV1<SupportMessageV1[]>> {
@@ -47,7 +47,7 @@ export class SupportControllerV1 {
   }
 
   @Get(':id')
-  @UseGuards(SiteAdminV1Guard)
+  @UseGuards(SiteSupportV1Guard)
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: SupportMessageResponseDtoV1 })
   async getSupportMessageById(

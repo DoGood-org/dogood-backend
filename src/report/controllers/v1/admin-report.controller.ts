@@ -20,7 +20,7 @@ import {
   getSchemaPath,
 } from '@nestjs/swagger';
 import { AuthV1 } from '@shared/decorators/auth-v1.decorator';
-import { SiteAdminV1Guard } from '@shared/guards/site-admin-v1.guard';
+import { SiteModeratorV1Guard } from '@shared/guards/site-moderator-v1.guard';
 import {
   ValidationErrorResponseDto,
   V1ErrorResponseDto,
@@ -43,7 +43,7 @@ const UNAUTHORIZED_DESCRIPTION =
   'No `accessToken` cookie ("Authentication required") or an invalid / expired one ' +
   '("Invalid or expired token"); code `AUTH_REFRESH_TOKEN_INVALID`.';
 const FORBIDDEN_DESCRIPTION =
-  'Not a site admin (code `FORBIDDEN`, "Forbidden: Admin access required"), ' +
+  'Not a site moderator or admin (code `FORBIDDEN`, "Forbidden: Moderator access required"), ' +
   'email not verified (`AUTH_EMAIL_NOT_VERIFIED`), or the account is banned ' +
   '(`USER_WAS_BANNED` with `bannedUser`; the auth cookies are cleared).';
 const ADMIN_NOT_FOUND_DESCRIPTION =
@@ -54,7 +54,7 @@ const REPORT_NOT_FOUND_DESCRIPTION =
   'or the admin behind the `accessToken` no longer exists (code `USER_NOT_FOUND`).';
 
 @AuthV1()
-@UseGuards(SiteAdminV1Guard)
+@UseGuards(SiteModeratorV1Guard)
 @ApiExtraModels(V1ErrorResponseDto, V1SuspendedResponseDto)
 @ApiUnauthorizedResponse({
   type: V1ErrorResponseDto,

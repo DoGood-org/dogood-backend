@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '@database/database.module';
-import { SiteAdminV1Guard } from '@shared/guards/site-admin-v1.guard';
+import { SiteSupportV1Guard } from '@shared/guards/site-support-v1.guard';
 import { ContactControllerV1 } from 'src/support/controllers/v1/contact.controller';
 import { SupportControllerV1 } from 'src/support/controllers/v1/support.controller';
 import { SupportMapperV1 } from 'src/support/mappers/v1/support.mapper';
@@ -14,7 +14,7 @@ import { SupportServiceV1 } from 'src/support/services/v1/support.service';
     SupportServiceV1,
     ContactServiceV1,
     SupportMapperV1,
-    SiteAdminV1Guard,
+    SiteSupportV1Guard,
   ],
 })
 export class SupportModule {}

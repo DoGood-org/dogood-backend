@@ -8,10 +8,10 @@ import {
   Prisma,
   ReviewAuthorType,
   ReviewStatus,
-  SiteRole,
 } from '@prisma/client';
 import { PrismaService } from '@database/prisma.service';
 import { ErrorCode, SuccessCode } from '@shared/constants/api-codes';
+import { SITE_MODERATION_ROLES } from '@shared/constants/site-roles';
 import { V1ApiException } from '@shared/exceptions/v1-api.exception';
 import { NotificationServiceV2 } from 'src/notification/services/v2/notification.service';
 import {
@@ -433,7 +433,7 @@ export class ReviewServiceV1 {
 
     const { targetType, authorUserId } = foundReview;
 
-    if (authorUserId !== userId && role !== SiteRole.ADMIN) {
+    if (authorUserId !== userId && !SITE_MODERATION_ROLES.includes(role)) {
       throw codelessV1Exception(
         HttpStatus.FORBIDDEN,
         '❌ You do not have permission to delete this review',
