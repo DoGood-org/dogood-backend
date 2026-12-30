@@ -10,8 +10,18 @@ const LOCALE_USERS = [
   { email: 'test-fr@example.com', name: 'Test Fr', language: 'en' },
 ];
 
+const STAFF_USERS = [
+  {
+    email: 'moderator@example.com',
+    name: 'Moderator',
+    role: SiteRole.MODERATOR,
+  },
+  { email: 'support@example.com', name: 'Support', role: SiteRole.SUPPORT },
+];
+
 export interface BaseUserSeedResult {
   admin: User;
+  staffUsers: User[];
   localeUsers: User[];
 }
 
@@ -34,6 +44,25 @@ export async function seedBaseUsers(
     },
   });
 
+  const staffUsers: User[] = [];
+
+  for (const { email, name, role } of STAFF_USERS) {
+    const user = await prismaClient.user.upsert({
+      where: { email },
+      update: {},
+      create: {
+        email,
+        name,
+        password,
+        role,
+        isEmailVerified: true,
+        userSettings: { create: {} },
+      },
+    });
+
+    staffUsers.push(user);
+  }
+
   const localeUsers: User[] = [];
 
   for (const { email, name, language } of LOCALE_USERS) {
@@ -51,5 +80,5 @@ export async function seedBaseUsers(
     localeUsers.push(user);
   }
 
-  return { admin, localeUsers };
+  return { admin, staffUsers, localeUsers };
 }

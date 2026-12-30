@@ -9,7 +9,7 @@ import { OrganizationMembershipControllerV2 } from 'src/organization/controllers
 import { OrganizationControllerV2 } from 'src/organization/controllers/v2/organization.controller';
 import { OrganizationAdminV1Guard } from 'src/organization/guards/organization-admin-v1.guard';
 import { OrganizationAdminV2Guard } from 'src/organization/guards/organization-admin-v2.guard';
-import { SiteAdminV1Guard } from '@shared/guards/site-admin-v1.guard';
+import { SiteModeratorV1Guard } from '@shared/guards/site-moderator-v1.guard';
 import { OrganizationMembershipMapperV1 } from 'src/organization/mappers/v1/organization-membership.mapper';
 import { OrganizationMapperV1 } from 'src/organization/mappers/v1/organization.mapper';
 import { OrganizationMembershipMapperV2 } from 'src/organization/mappers/v2/organization-membership.mapper';
@@ -45,7 +45,7 @@ import { OrganizationServiceV2 } from 'src/organization/services/v2/organization
     OrganizationAdminV1Guard,
     OrganizationAdminV2Guard,
     AdminOrganizationServiceV1,
-    SiteAdminV1Guard,
+    SiteModeratorV1Guard,
   ],
   exports: [OrganizationAccessService],
 })

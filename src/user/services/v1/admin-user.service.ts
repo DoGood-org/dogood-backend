@@ -1,7 +1,9 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, SiteRole } from '@prisma/client';
 import { PrismaService } from '@database/prisma.service';
 import { ErrorCode } from '@shared/constants/api-codes';
+import { MODERATOR_DELETABLE_ROLES } from '@shared/constants/site-roles';
+import { AuthUser } from '@shared/decorators/user.decorator';
 import { V1ApiException } from '@shared/exceptions/v1-api.exception';
 import {
   AdminUserResponseV1,
@@ -140,11 +142,14 @@ export class AdminUserServiceV1 {
 
   // NOTE: soft delete, unlike `DELETE /user/profile`. Hosted tasks go with the user (as there), and the refresh
   // tokens are revoked so every session ends; the row keeps its unique email, so the address stays taken.
+  // Moderators delete regular users and support only; the role is in the `where` too, against a promotion in between.
   async deleteAdminUser(
     id: string,
-    adminId: string,
+    actor: AuthUser,
   ): Promise<UserDeletedResponseV1> {
-    if (id === adminId) {
+    const { id: actorId, role: actorRole } = actor;
+
+    if (id === actorId) {
       throw new V1ApiException(
         HttpStatus.FORBIDDEN,
         'You cannot delete your own account',
@@ -152,12 +157,22 @@ export class AdminUserServiceV1 {
       );
     }
 
+    const isAdmin = actorRole === SiteRole.ADMIN;
+
+    if (!isAdmin) {
+      await this.assertModeratorCanDeleteUser(id);
+    }
+
     const now = new Date();
 
     try {
       await this.prisma.$transaction([
         this.prisma.user.update({
-          where: { id, deletedAt: null },
+          where: {
+            id,
+            deletedAt: null,
+            role: isAdmin ? undefined : { in: [...MODERATOR_DELETABLE_ROLES] },
+          },
           data: { deletedAt: now },
           select: { id: true },
         }),
@@ -187,5 +202,28 @@ export class AdminUserServiceV1 {
     }
 
     return this.userMapper.toUserDeletedResponse();
+  }
+
+  private async assertModeratorCanDeleteUser(id: string): Promise<void> {
+    const user = await this.prisma.user.findFirst({
+      where: { id, deletedAt: null },
+      select: { role: true },
+    });
+
+    if (!user) {
+      throw new V1ApiException(
+        HttpStatus.NOT_FOUND,
+        'User not found',
+        ErrorCode.USER_NOT_FOUND,
+      );
+    }
+
+    if (!MODERATOR_DELETABLE_ROLES.includes(user.role)) {
+      throw new V1ApiException(
+        HttpStatus.FORBIDDEN,
+        'Only an admin can delete an admin or a moderator',
+        ErrorCode.FORBIDDEN,
+      );
+    }
   }
 }

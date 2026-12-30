@@ -1,0 +1,3 @@
+-- AlterEnum
+ALTER TYPE "SiteRole" ADD VALUE 'MODERATOR';
+ALTER TYPE "SiteRole" ADD VALUE 'SUPPORT';

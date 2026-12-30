@@ -256,7 +256,7 @@ describe('AdminUserServiceV1', () => {
   });
 
   describe('updateAdminUserRole', () => {
-    it.each([SiteRole.ADMIN, SiteRole.USER])(
+    it.each(Object.values(SiteRole))(
       'should set the role %s of another live user and return the user',
       async (role) => {
         prisma.user.update.mockResolvedValue({
@@ -345,6 +345,9 @@ describe('AdminUserServiceV1', () => {
   });
 
   describe('deleteAdminUser', () => {
+    const admin = { id: 'admin-1', role: SiteRole.ADMIN };
+    const moderator = { id: 'moderator-1', role: SiteRole.MODERATOR };
+
     beforeEach(() => {
       prisma.user.update.mockReturnValue('user-query');
       prisma.task.updateMany.mockReturnValue('task-query');
@@ -353,9 +356,10 @@ describe('AdminUserServiceV1', () => {
     });
 
     it('should soft-delete the user and hosted tasks and revoke the sessions in one transaction', async () => {
-      await expect(
-        service.deleteAdminUser('user-1', 'admin-1'),
-      ).resolves.toEqual({ status: 'success', code: SuccessCode.USER_DELETED });
+      await expect(service.deleteAdminUser('user-1', admin)).resolves.toEqual({
+        status: 'success',
+        code: SuccessCode.USER_DELETED,
+      });
 
       const [[{ data }]] = prisma.user.update.mock.calls as [
         [{ data: { deletedAt: Date } }],
@@ -364,7 +368,7 @@ describe('AdminUserServiceV1', () => {
 
       expect(deletedAt).toBeInstanceOf(Date);
       expect(prisma.user.update).toHaveBeenCalledWith({
-        where: { id: 'user-1', deletedAt: null },
+        where: { id: 'user-1', deletedAt: null, role: undefined },
         data: { deletedAt },
         select: { id: true },
       });
@@ -383,9 +387,59 @@ describe('AdminUserServiceV1', () => {
       ]);
     });
 
+    it.each([SiteRole.USER, SiteRole.SUPPORT])(
+      'should let a moderator delete %s, with the role checked in the update too',
+      async (role) => {
+        prisma.user.findFirst.mockResolvedValue({ role });
+
+        await expect(
+          service.deleteAdminUser('user-1', moderator),
+        ).resolves.toEqual({
+          status: 'success',
+          code: SuccessCode.USER_DELETED,
+        });
+        expect(prisma.user.update).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: {
+              id: 'user-1',
+              deletedAt: null,
+              role: { in: [SiteRole.USER, SiteRole.SUPPORT] },
+            },
+          }),
+        );
+      },
+    );
+
+    it.each([SiteRole.ADMIN, SiteRole.MODERATOR])(
+      'should refuse a moderator deleting %s with 403',
+      async (role) => {
+        prisma.user.findFirst.mockResolvedValue({ role });
+
+        await expect(
+          service.deleteAdminUser('user-1', moderator),
+        ).rejects.toMatchObject({
+          status: HttpStatus.FORBIDDEN,
+          response: { code: ErrorCode.FORBIDDEN },
+        });
+        expect(prisma.$transaction).not.toHaveBeenCalled();
+      },
+    );
+
+    it('should answer a moderator with 404 for a missing user', async () => {
+      prisma.user.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.deleteAdminUser('user-1', moderator),
+      ).rejects.toMatchObject({
+        status: HttpStatus.NOT_FOUND,
+        response: { code: ErrorCode.USER_NOT_FOUND },
+      });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
     it('should refuse to delete the admin themselves with 403 before any query', async () => {
       await expect(
-        service.deleteAdminUser('admin-1', 'admin-1'),
+        service.deleteAdminUser('admin-1', admin),
       ).rejects.toMatchObject({
         status: HttpStatus.FORBIDDEN,
         response: { code: ErrorCode.FORBIDDEN },
@@ -402,7 +456,7 @@ describe('AdminUserServiceV1', () => {
       );
 
       await expect(
-        service.deleteAdminUser('user-1', 'admin-1'),
+        service.deleteAdminUser('user-1', admin),
       ).rejects.toMatchObject({
         status: HttpStatus.NOT_FOUND,
         response: { code: ErrorCode.USER_NOT_FOUND },
@@ -413,7 +467,7 @@ describe('AdminUserServiceV1', () => {
       const failure = new Error('db down');
       prisma.$transaction.mockRejectedValue(failure);
 
-      await expect(service.deleteAdminUser('user-1', 'admin-1')).rejects.toBe(
+      await expect(service.deleteAdminUser('user-1', admin)).rejects.toBe(
         failure,
       );
     });

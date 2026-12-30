@@ -1270,39 +1270,41 @@ describe('ReviewServiceV1', () => {
   });
 
   describe('deleteReview', () => {
-    it('should reject a user who is neither author nor admin with a codeless 403', async () => {
-      lookupAs('userReview', 'someone-else');
+    it.each([SiteRole.USER, SiteRole.SUPPORT])(
+      'should reject %s who is not the author with a codeless 403',
+      async (role) => {
+        lookupAs('userReview', 'someone-else');
 
-      await expect(
-        service.deleteReview('review-id', authorId, SiteRole.USER),
-      ).rejects.toMatchObject({
-        status: HttpStatus.FORBIDDEN,
-        response: {
-          code: null,
-          message: '❌ You do not have permission to delete this review',
-        },
-      });
-      expect(prisma.userReview.delete).not.toHaveBeenCalled();
-    });
+        await expect(
+          service.deleteReview('review-id', authorId, role),
+        ).rejects.toMatchObject({
+          status: HttpStatus.FORBIDDEN,
+          response: {
+            code: null,
+            message: '❌ You do not have permission to delete this review',
+          },
+        });
+        expect(prisma.userReview.delete).not.toHaveBeenCalled();
+      },
+    );
 
-    it('should let a site admin hard delete someone else review', async () => {
-      lookupAs('systemReview', 'someone-else');
+    it.each([SiteRole.ADMIN, SiteRole.MODERATOR])(
+      'should let a site %s hard delete someone else review',
+      async (role) => {
+        lookupAs('systemReview', 'someone-else');
 
-      const result = await service.deleteReview(
-        'review-id',
-        authorId,
-        SiteRole.ADMIN,
-      );
+        const result = await service.deleteReview('review-id', authorId, role);
 
-      expect(prisma.systemReview.delete).toHaveBeenCalledWith({
-        where: { id: 'review-id' },
-        select: { id: true },
-      });
-      expect(result).toEqual({
-        status: 'success',
-        code: SuccessCode.REVIEW_DELETED,
-      });
-    });
+        expect(prisma.systemReview.delete).toHaveBeenCalledWith({
+          where: { id: 'review-id' },
+          select: { id: true },
+        });
+        expect(result).toEqual({
+          status: 'success',
+          code: SuccessCode.REVIEW_DELETED,
+        });
+      },
+    );
 
     it('should let the author delete their own review', async () => {
       lookupAs('organizationReview');

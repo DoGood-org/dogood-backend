@@ -60,7 +60,7 @@ describe('AdminReportControllerV1', () => {
   });
 
   // NOTE: runs the global AuthV1Guard and then every guard the route declares, the way Nest does, so the test
-  // keeps failing if any route stops being admin-only — however the decorators get rearranged.
+  // keeps failing if any route stops being staff-only — however the decorators get rearranged.
   describe('who may use the admin report routes', () => {
     const authService = {
       findAuthUser: jest.fn(),
@@ -134,23 +134,29 @@ describe('AdminReportControllerV1', () => {
     describe.each(routes)('%s', (name) => {
       const handler = handlerOf(name);
 
-      it('should let a site admin through', async () => {
-        givenLoggedInAs(SiteRole.ADMIN);
+      it.each([SiteRole.ADMIN, SiteRole.MODERATOR])(
+        'should let %s through',
+        async (role) => {
+          givenLoggedInAs(role);
 
-        await expect(runGuards(handler)).resolves.toBeUndefined();
-      });
+          await expect(runGuards(handler)).resolves.toBeUndefined();
+        },
+      );
 
-      it('should refuse a regular user with 403 FORBIDDEN', async () => {
-        givenLoggedInAs(SiteRole.USER);
+      it.each([SiteRole.SUPPORT, SiteRole.USER])(
+        'should refuse %s with 403 FORBIDDEN',
+        async (role) => {
+          givenLoggedInAs(role);
 
-        const error = await catchV1Exception(runGuards(handler));
+          const error = await catchV1Exception(runGuards(handler));
 
-        expect(error.getStatus()).toBe(HttpStatus.FORBIDDEN);
-        expect(error.getResponse()).toMatchObject({
-          code: ErrorCode.FORBIDDEN,
-          message: 'Forbidden: Admin access required',
-        });
-      });
+          expect(error.getStatus()).toBe(HttpStatus.FORBIDDEN);
+          expect(error.getResponse()).toMatchObject({
+            code: ErrorCode.FORBIDDEN,
+            message: 'Forbidden: Moderator access required',
+          });
+        },
+      );
 
       it('should refuse a guest with 401', async () => {
         cookieService.getCookie.mockReturnValue(undefined);

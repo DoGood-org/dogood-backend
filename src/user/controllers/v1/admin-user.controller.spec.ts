@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common/constants';
 import { IS_PUBLIC_KEY } from '@shared/decorators/public.decorator';
 import { SiteAdminV1Guard } from '@shared/guards/site-admin-v1.guard';
+import { SiteModeratorV1Guard } from '@shared/guards/site-moderator-v1.guard';
 import { AdminUserControllerV1 } from 'src/user/controllers/v1/admin-user.controller';
 
 describe('AdminUserControllerV1', () => {
@@ -31,7 +32,7 @@ describe('AdminUserControllerV1', () => {
     );
   });
 
-  it('should serve GET / with 200 behind SiteAdminV1Guard', () => {
+  it('should serve GET / with 200 behind SiteModeratorV1Guard', () => {
     expect(Reflect.getMetadata(METHOD_METADATA, handler as object)).toBe(
       RequestMethod.GET,
     );
@@ -40,7 +41,7 @@ describe('AdminUserControllerV1', () => {
       HttpStatus.OK,
     );
     expect(Reflect.getMetadata(GUARDS_METADATA, handler as object)).toEqual([
-      SiteAdminV1Guard,
+      SiteModeratorV1Guard,
     ]);
   });
 
@@ -63,7 +64,7 @@ describe('AdminUserControllerV1', () => {
     expect(Reflect.getMetadata(IS_PUBLIC_KEY, patchHandler)).toBeUndefined();
   });
 
-  it('should serve DELETE /:id with 200 behind SiteAdminV1Guard, never public', () => {
+  it('should serve DELETE /:id with 200 behind SiteModeratorV1Guard, never public', () => {
     const deleteHandler = Object.getOwnPropertyDescriptor(
       AdminUserControllerV1.prototype,
       'deleteAdminUser',
@@ -77,7 +78,7 @@ describe('AdminUserControllerV1', () => {
       HttpStatus.OK,
     );
     expect(Reflect.getMetadata(GUARDS_METADATA, deleteHandler)).toEqual([
-      SiteAdminV1Guard,
+      SiteModeratorV1Guard,
     ]);
     expect(Reflect.getMetadata(IS_PUBLIC_KEY, deleteHandler)).toBeUndefined();
   });

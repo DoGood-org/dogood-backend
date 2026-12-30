@@ -12,21 +12,24 @@ describe('SiteAdminV1Guard', () => {
       }),
     }) as unknown as ExecutionContext;
 
-  it('should let a site admin through', () => {
-    expect(guard.canActivate(contextFor(SiteRole.ADMIN))).toBe(true);
+  it.each([SiteRole.ADMIN])('should let %s through', (role) => {
+    expect(guard.canActivate(contextFor(role))).toBe(true);
   });
 
-  it('should answer a regular user with the legacy 403 envelope', () => {
-    expect(() => guard.canActivate(contextFor(SiteRole.USER))).toThrow(
-      expect.objectContaining({
-        status: HttpStatus.FORBIDDEN,
-        response: {
-          status: 'error',
-          statusCode: HttpStatus.FORBIDDEN,
-          code: ErrorCode.FORBIDDEN,
-          message: 'Forbidden: Admin access required',
-        },
-      }),
-    );
-  });
+  it.each([SiteRole.MODERATOR, SiteRole.SUPPORT, SiteRole.USER])(
+    'should answer %s with the legacy 403 envelope',
+    (role) => {
+      expect(() => guard.canActivate(contextFor(role))).toThrow(
+        expect.objectContaining({
+          status: HttpStatus.FORBIDDEN,
+          response: {
+            status: 'error',
+            statusCode: HttpStatus.FORBIDDEN,
+            code: ErrorCode.FORBIDDEN,
+            message: 'Forbidden: Admin access required',
+          },
+        }),
+      );
+    },
+  );
 });

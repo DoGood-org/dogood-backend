@@ -21,8 +21,9 @@ import {
   getSchemaPath,
 } from '@nestjs/swagger';
 import { AuthV1 } from '@shared/decorators/auth-v1.decorator';
-import { User } from '@shared/decorators/user.decorator';
+import { AuthUser, User } from '@shared/decorators/user.decorator';
 import { SiteAdminV1Guard } from '@shared/guards/site-admin-v1.guard';
+import { SiteModeratorV1Guard } from '@shared/guards/site-moderator-v1.guard';
 import {
   ValidationErrorResponseDto,
   V1ErrorResponseDto,
@@ -47,7 +48,7 @@ export class AdminUserControllerV1 {
   constructor(private readonly adminUserService: AdminUserServiceV1) {}
 
   @Get()
-  @UseGuards(SiteAdminV1Guard)
+  @UseGuards(SiteModeratorV1Guard)
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({
     type: GetAdminUsersResponseDtoV1,
@@ -76,7 +77,7 @@ export class AdminUserControllerV1 {
       ],
     },
     description:
-      'Not a site admin (code `FORBIDDEN`, "Forbidden: Admin access required"), ' +
+      'Not a site moderator or admin (code `FORBIDDEN`, "Forbidden: Moderator access required"), ' +
       'email not verified (`AUTH_EMAIL_NOT_VERIFIED`), or the account is banned ' +
       '(`USER_WAS_BANNED` with `bannedUser`; the auth cookies are cleared).',
   })
@@ -104,7 +105,8 @@ export class AdminUserControllerV1 {
   })
   @ApiBadRequestResponse({
     type: ValidationErrorResponseDto,
-    description: 'Invalid body: `role` missing or not `ADMIN` / `USER`.',
+    description:
+      'Invalid body: `role` missing or not one of `ADMIN`, `MODERATOR`, `SUPPORT`, `USER`.',
   })
   @ApiUnauthorizedResponse({
     type: V1ErrorResponseDto,
@@ -121,7 +123,7 @@ export class AdminUserControllerV1 {
     },
     description:
       'The id is the admin\'s own (code `FORBIDDEN`, "You cannot change your own role"), ' +
-      'not a site admin (code `FORBIDDEN`, "Forbidden: Admin access required"), ' +
+      'not a site admin, moderators included (code `FORBIDDEN`, "Forbidden: Admin access required"), ' +
       'email not verified (`AUTH_EMAIL_NOT_VERIFIED`), or the account is banned ' +
       '(`USER_WAS_BANNED` with `bannedUser`; the auth cookies are cleared).',
   })
@@ -140,7 +142,7 @@ export class AdminUserControllerV1 {
   }
 
   @Delete(':id')
-  @UseGuards(SiteAdminV1Guard)
+  @UseGuards(SiteModeratorV1Guard)
   @HttpCode(HttpStatus.OK)
   @ApiParam({ name: 'id', description: 'User id.' })
   @ApiOkResponse({
@@ -163,8 +165,9 @@ export class AdminUserControllerV1 {
       ],
     },
     description:
-      'The id is the admin\'s own (code `FORBIDDEN`, "You cannot delete your own account"), ' +
-      'not a site admin (code `FORBIDDEN`, "Forbidden: Admin access required"), ' +
+      'The id is the caller\'s own (code `FORBIDDEN`, "You cannot delete your own account"), ' +
+      'a moderator deletes an admin or another moderator (code `FORBIDDEN`, "Only an admin can delete an admin or a moderator"), ' +
+      'not a site moderator or admin (code `FORBIDDEN`, "Forbidden: Moderator access required"), ' +
       'email not verified (`AUTH_EMAIL_NOT_VERIFIED`), or the account is banned ' +
       '(`USER_WAS_BANNED` with `bannedUser`; the auth cookies are cleared).',
   })
@@ -176,8 +179,8 @@ export class AdminUserControllerV1 {
   })
   async deleteAdminUser(
     @Param('id') id: string,
-    @User('id') adminId: string,
+    @User() actor: AuthUser,
   ): Promise<UserDeletedResponseV1> {
-    return await this.adminUserService.deleteAdminUser(id, adminId);
+    return await this.adminUserService.deleteAdminUser(id, actor);
   }
 }

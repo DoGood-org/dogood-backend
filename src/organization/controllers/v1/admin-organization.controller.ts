@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { ApiOkResponse, ApiQuery } from '@nestjs/swagger';
 import { AuthV1 } from '@shared/decorators/auth-v1.decorator';
-import { SiteAdminV1Guard } from '@shared/guards/site-admin-v1.guard';
+import { SiteModeratorV1Guard } from '@shared/guards/site-moderator-v1.guard';
 import { AdminOrganizationsResponseV1 } from 'src/organization/interfaces/organization';
 import { AdminOrganizationServiceV1 } from 'src/organization/services/v1/admin-organization.service';
 import { GetAdminOrganizationsResponseDtoV1 } from 'src/organization/dtos/responses/v1/get-admin-organizations-response.dto';
@@ -22,7 +22,7 @@ export class AdminOrganizationControllerV1 {
 
   // NOTE: the query is read raw, not through a zod DTO — legacy turns garbage into defaults, never a 400.
   @Get()
-  @UseGuards(SiteAdminV1Guard)
+  @UseGuards(SiteModeratorV1Guard)
   @HttpCode(HttpStatus.OK)
   @ApiQuery({ name: 'page', required: false, type: String })
   @ApiQuery({ name: 'limit', required: false, type: String })
