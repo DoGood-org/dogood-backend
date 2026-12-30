@@ -26,11 +26,16 @@ import { UpdateTaskRequestDtoV2 } from 'src/task/dtos/requests/v2/update-task-re
 import { UpdateTaskStatusRequestDtoV2 } from 'src/task/dtos/requests/v2/update-task-status-request.dto';
 import { TaskModifyV2Guard } from 'src/task/guards/task-modify-v2.guard';
 import { TaskStatusV2Guard } from 'src/task/guards/task-status-v2.guard';
-import { TaskParticipantV2, TaskV2 } from 'src/task/interfaces/task';
+import {
+  TaskParticipantV2,
+  TaskV2,
+  TaskWithRejectionReasonV2,
+} from 'src/task/interfaces/task';
 import { TaskServiceV2 } from 'src/task/services/v2/task.service';
 import { GetTaskParticipantsResponseDtoV2 } from 'src/task/dtos/responses/v2/get-task-participants-response.dto';
 import { GetTasksResponseDtoV2 } from 'src/task/dtos/responses/v2/get-tasks-response.dto';
 import { TaskResponseDtoV2 } from 'src/task/dtos/responses/v2/task-response.dto';
+import { TaskStatusResponseDtoV2 } from 'src/task/dtos/responses/v2/task-status-response.dto';
 
 @Controller({ path: 'tasks', version: '2' })
 export class TaskControllerV2 {
@@ -91,13 +96,13 @@ export class TaskControllerV2 {
   @Patch(':id/status')
   @UseGuards(TaskStatusV2Guard)
   @HttpCode(HttpStatus.OK)
-  @ApiOkResponse({ type: TaskResponseDtoV2 })
+  @ApiOkResponse({ type: TaskStatusResponseDtoV2 })
   async updateTaskStatus(
     @Param('id') id: string,
     @Body() body: UpdateTaskStatusRequestDtoV2,
-  ): Promise<ResponseWrapper<TaskV2>> {
+  ): Promise<ResponseWrapper<TaskWithRejectionReasonV2>> {
     return new ResponseWrapper(
-      await this.taskService.updateTaskStatus(id, body.status),
+      await this.taskService.updateTaskStatus(id, body),
     );
   }
 

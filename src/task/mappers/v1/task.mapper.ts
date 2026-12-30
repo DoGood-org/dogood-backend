@@ -6,6 +6,7 @@ import {
   TaskHostV1,
   TaskResponseV1,
   TaskRowV1,
+  TaskStatusResponseV1,
   TasksPageBoundsV1,
   TasksResponseV1,
   TaskV1,
@@ -62,6 +63,17 @@ export class TaskMapperV1 {
 
   toTaskResponse(row: TaskRowV1, code: SuccessCode): TaskResponseV1 {
     return { status: 'success', code, data: { task: this.toTask(row) } };
+  }
+
+  toTaskStatusResponse(
+    row: TaskRowV1,
+    rejectionReason: string | null,
+  ): TaskStatusResponseV1 {
+    return {
+      status: 'success',
+      code: SuccessCode.TASK_STATUS_UPDATED,
+      data: { task: { ...this.toTask(row), rejectionReason } },
+    };
   }
 
   toTasksResponse(rows: TaskRowV1[], code: SuccessCode): TasksResponseV1 {

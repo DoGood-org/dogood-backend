@@ -18,6 +18,7 @@ import {
 } from 'src/task/interfaces/task';
 import { NotificationServiceV2 } from 'src/notification/services/v2/notification.service';
 import { AdminTaskMapperV1 } from 'src/task/mappers/v1/admin-task.mapper';
+import { TaskNotificationService } from 'src/task/services/task-notification.service';
 import { AdminTaskServiceV1 } from 'src/task/services/v1/admin-task.service';
 import { AdminUserServiceV1 } from 'src/user/services/v1/admin-user.service';
 
@@ -42,7 +43,10 @@ describe('AdminTaskServiceV1', () => {
   const service = new AdminTaskServiceV1(
     prisma as unknown as PrismaService,
     new AdminTaskMapperV1(),
-    notificationService as unknown as NotificationServiceV2,
+    new TaskNotificationService(
+      prisma as unknown as PrismaService,
+      notificationService as unknown as NotificationServiceV2,
+    ),
     adminUserService as unknown as AdminUserServiceV1,
   );
 

@@ -20,6 +20,7 @@ import { TaskMapperV1 } from 'src/task/mappers/v1/task.mapper';
 import { TaskMapperV2 } from 'src/task/mappers/v2/task.mapper';
 import { TaskAccessService } from 'src/task/services/task-access.service';
 import { TaskGeoSearchService } from 'src/task/services/task-geo-search.service';
+import { TaskNotificationService } from 'src/task/services/task-notification.service';
 import { AdminTaskServiceV1 } from 'src/task/services/v1/admin-task.service';
 import { TaskServiceV1 } from 'src/task/services/v1/task.service';
 import { TaskServiceV2 } from 'src/task/services/v2/task.service';
@@ -52,6 +53,7 @@ import { UserModule } from 'src/user/user.module';
     TaskMapperV2,
     TaskAccessService,
     TaskGeoSearchService,
+    TaskNotificationService,
     TaskGatewayV1,
     TaskCreateThrottlerV1Guard,
     TaskModifyV1Guard,

@@ -1,28 +1,29 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { EntityType, Prisma, TaskStatus } from '@prisma/client';
+import { Prisma, TaskStatus } from '@prisma/client';
 import { PrismaService } from '@database/prisma.service';
 import { ErrorCode, SuccessCode } from '@shared/constants/api-codes';
 import { V1ApiException } from '@shared/exceptions/v1-api.exception';
 import { HostService } from 'src/host/services/host.service';
 import { GeocodingService } from 'src/location/services/geocoding.service';
 import { LocationService } from 'src/location/services/location.service';
-import { NotificationServiceV2 } from 'src/notification/services/v2/notification.service';
 import {
   CreateTaskRequestV1,
   PaginatedTasksResponseV1,
   SearchTasksRequestV1,
-  TASK_STATUS_NOTIFICATION_TYPES,
   TASKS_PAGE_LIMITS_V1,
   TaskCoordinatesV1,
   TaskDeletedResponseV1,
   TaskResponseV1,
   TaskRowV1,
+  TaskStatusResponseV1,
   TasksPageBoundsV1,
   TasksPageParamsV1,
   UpdateTaskRequestV1,
+  UpdateTaskStatusRequestV1,
 } from 'src/task/interfaces/task';
 import { TaskMapperV1 } from 'src/task/mappers/v1/task.mapper';
 import { OrganizationAccessService } from 'src/organization/services/organization-access.service';
+import { TaskNotificationService } from 'src/task/services/task-notification.service';
 import { TaskGeoSearchService } from 'src/task/services/task-geo-search.service';
 
 @Injectable()
@@ -35,7 +36,7 @@ export class TaskServiceV1 {
     private readonly hostService: HostService,
     private readonly locationService: LocationService,
     private readonly geocodingService: GeocodingService,
-    private readonly notificationService: NotificationServiceV2,
+    private readonly taskNotificationService: TaskNotificationService,
   ) {}
 
   async getAllTasks(
@@ -226,8 +227,11 @@ export class TaskServiceV1 {
 
   async updateTaskStatus(
     taskId: string,
-    status: TaskStatus,
-  ): Promise<TaskResponseV1> {
+    data: UpdateTaskStatusRequestV1,
+  ): Promise<TaskStatusResponseV1> {
+    const { status, rejectionReason: requestedReason } = data;
+    const isRejected = status === TaskStatus.REJECTED;
+    const rejectionReason = isRejected ? requestedReason || null : null;
     const task = await this.prisma.task.findFirst({
       where: { id: taskId, deletedAt: null },
       select: {
@@ -248,25 +252,36 @@ export class TaskServiceV1 {
       );
     }
 
+    if (isRejected && rejectionReason === null) {
+      throw new V1ApiException(
+        HttpStatus.BAD_REQUEST,
+        'Rejection reason is required when rejecting a task',
+        ErrorCode.TASK_REJECTION_REASON_REQUIRED,
+      );
+    }
+
     await this.prisma.task.update({
       where: { id: taskId },
-      data: { status },
+      data: { status, rejectionReason },
       select: { id: true },
     });
 
-    await this.notifyParticipants(
+    await this.taskNotificationService.notifyTaskStatusChanged({
       taskId,
-      task.title,
+      taskTitle: task.title,
       status,
-      task.participants.map((participant) => participant.userId),
-    );
+      rejectionReason,
+      participantIds: task.participants.map(
+        (participant) => participant.userId,
+      ),
+    });
 
     const row = await this.findTaskRowOrThrow(
       taskId,
       `Task with id ${taskId} not found`,
     );
 
-    return this.taskMapper.toTaskResponse(row, SuccessCode.TASK_STATUS_UPDATED);
+    return this.taskMapper.toTaskStatusResponse(row, rejectionReason);
   }
 
   async deleteTask(taskId: string): Promise<TaskDeletedResponseV1> {
@@ -361,31 +376,6 @@ export class TaskServiceV1 {
       latitude: location.lat,
       longitude: location.lng,
     });
-  }
-
-  private async notifyParticipants(
-    taskId: string,
-    taskTitle: string,
-    status: TaskStatus,
-    participantIds: string[],
-  ): Promise<void> {
-    const type = TASK_STATUS_NOTIFICATION_TYPES[status];
-
-    if (type === undefined || participantIds.length === 0) {
-      return;
-    }
-
-    await Promise.all(
-      participantIds.map((userId) =>
-        this.notificationService.createNotification({
-          userId,
-          type,
-          relatedId: taskId,
-          entityType: EntityType.TASK,
-          params: { taskTitle },
-        }),
-      ),
-    );
   }
 
   // NOTE: parsed like the other v1 lists (garbage falls back to the defaults), but clamped:

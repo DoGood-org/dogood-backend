@@ -19,6 +19,7 @@ import { CreateTaskRequestV1, TaskRowV1 } from 'src/task/interfaces/task';
 import { TaskMapperV1 } from 'src/task/mappers/v1/task.mapper';
 import { OrganizationAccessService } from 'src/organization/services/organization-access.service';
 import { TaskGeoSearchService } from 'src/task/services/task-geo-search.service';
+import { TaskNotificationService } from 'src/task/services/task-notification.service';
 import { TaskServiceV1 } from 'src/task/services/v1/task.service';
 
 // NOTE: `jose` ships ESM only, which Jest does not transform; it is reached through the notification service's
@@ -68,6 +69,7 @@ describe('TaskServiceV1', () => {
   const prisma = {
     task: {
       findFirst: jest.fn(),
+      findUnique: jest.fn(),
       findMany: jest.fn(),
       count: jest.fn(),
       create: jest.fn(),
@@ -93,6 +95,7 @@ describe('TaskServiceV1', () => {
       providers: [
         TaskServiceV1,
         TaskMapperV1,
+        TaskNotificationService,
         { provide: PrismaService, useValue: prisma },
         {
           provide: OrganizationAccessService,
@@ -381,7 +384,7 @@ describe('TaskServiceV1', () => {
       prisma.task.update.mockResolvedValue({ id: taskId });
       prisma.task.findMany.mockResolvedValue([taskRow]);
 
-      await service.updateTaskStatus(taskId, TaskStatus.COMPLETED);
+      await service.updateTaskStatus(taskId, { status: TaskStatus.COMPLETED });
 
       expect(notificationService.createNotification).toHaveBeenCalledWith({
         userId: 'participant-id',
@@ -401,16 +404,103 @@ describe('TaskServiceV1', () => {
       prisma.task.update.mockResolvedValue({ id: taskId });
       prisma.task.findMany.mockResolvedValue([taskRow]);
 
-      await service.updateTaskStatus(taskId, TaskStatus.IN_PROGRESS);
+      await service.updateTaskStatus(taskId, {
+        status: TaskStatus.IN_PROGRESS,
+      });
 
       expect(notificationService.createNotification).not.toHaveBeenCalled();
+    });
+
+    const givenTask = (participantIds: string[] = []): void => {
+      prisma.task.findFirst.mockResolvedValue({
+        id: taskId,
+        title: 'Clean park',
+        participants: participantIds.map((id) => ({ userId: id })),
+      });
+      prisma.task.update.mockResolvedValue({ id: taskId });
+      prisma.task.findMany.mockResolvedValue([taskRow]);
+      prisma.task.findUnique.mockResolvedValue({
+        host: { user: { id: userId, deletedAt: null }, organization: null },
+      });
+    };
+
+    it.each([undefined, null, ''])(
+      'should refuse REJECTED with the reason %j in the v1 envelope, before writing',
+      async (rejectionReason) => {
+        givenTask();
+
+        await expect(
+          service.updateTaskStatus(taskId, {
+            status: TaskStatus.REJECTED,
+            rejectionReason,
+          }),
+        ).rejects.toMatchObject({
+          status: HttpStatus.BAD_REQUEST,
+          response: {
+            status: 'error',
+            statusCode: HttpStatus.BAD_REQUEST,
+            code: ErrorCode.TASK_REJECTION_REASON_REQUIRED,
+          },
+        });
+        expect(prisma.task.update).not.toHaveBeenCalled();
+      },
+    );
+
+    it('should save the reason of a rejected task, answer it and send it to the organizer', async () => {
+      givenTask(['participant-id']);
+
+      const response = await service.updateTaskStatus(taskId, {
+        status: TaskStatus.REJECTED,
+        rejectionReason: 'Spam',
+      });
+
+      expect(prisma.task.update).toHaveBeenCalledWith({
+        where: { id: taskId },
+        data: { status: TaskStatus.REJECTED, rejectionReason: 'Spam' },
+        select: { id: true },
+      });
+      expect(response.data.task.rejectionReason).toBe('Spam');
+      expect(notificationService.createNotification).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId,
+          metadata: { rejectionReason: 'Spam' },
+        }),
+      );
+    });
+
+    it('should clear the reason and ignore a sent one for any other status', async () => {
+      givenTask();
+
+      const response = await service.updateTaskStatus(taskId, {
+        status: TaskStatus.CREATED,
+        rejectionReason: 'Spam',
+      });
+
+      expect(prisma.task.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { status: TaskStatus.CREATED, rejectionReason: null },
+        }),
+      );
+      expect(response.data.task.rejectionReason).toBeNull();
+    });
+
+    it('should not leak the reason in the public reads', async () => {
+      givenTask();
+
+      const response = await service.getTaskById(taskId);
+      const [[{ select }]] = prisma.task.findMany.mock.calls as [
+        [{ select: object }],
+      ];
+
+      expect(select).not.toHaveProperty('rejectionReason');
+      expect(response.data.task).not.toHaveProperty('rejectionReason');
     });
 
     it('should answer a missing task with 404', async () => {
       prisma.task.findFirst.mockResolvedValue(null);
 
       await expect(
-        service.updateTaskStatus(taskId, TaskStatus.CLOSED),
+        service.updateTaskStatus(taskId, { status: TaskStatus.CLOSED }),
       ).rejects.toMatchObject({
         status: HttpStatus.NOT_FOUND,
         response: { code: ErrorCode.TASK_NOT_FOUND },
