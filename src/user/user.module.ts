@@ -11,6 +11,6 @@ import { UserServiceV1 } from 'src/user/services/v1/user.service';
   imports: [DatabaseModule, LocationModule],
   controllers: [UserControllerV1, AdminUserControllerV1],
   providers: [UserServiceV1, AdminUserServiceV1, UserMapperV1],
-  exports: [UserServiceV1],
+  exports: [UserServiceV1, AdminUserServiceV1],
 })
 export class UserModule {}

@@ -23,6 +23,8 @@ import { TaskGeoSearchService } from 'src/task/services/task-geo-search.service'
 import { AdminTaskServiceV1 } from 'src/task/services/v1/admin-task.service';
 import { TaskServiceV1 } from 'src/task/services/v1/task.service';
 import { TaskServiceV2 } from 'src/task/services/v2/task.service';
+import { AdminUserTasksControllerV1 } from 'src/task/controllers/v1/admin-user-tasks.controller';
+import { UserModule } from 'src/user/user.module';
 
 @Module({
   imports: [
@@ -32,8 +34,14 @@ import { TaskServiceV2 } from 'src/task/services/v2/task.service';
     NotificationModule,
     OrganizationModule,
     RealtimeModule,
+    UserModule,
   ],
-  controllers: [TaskControllerV1, TaskControllerV2, AdminTaskControllerV1],
+  controllers: [
+    TaskControllerV1,
+    TaskControllerV2,
+    AdminTaskControllerV1,
+    AdminUserTasksControllerV1,
+  ],
   providers: [
     TaskServiceV1,
     TaskServiceV2,

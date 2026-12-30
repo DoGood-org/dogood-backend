@@ -26,6 +26,7 @@ import {
 import { NOTIFICATION_CONTENT_LIMITS } from 'src/notification/interfaces/notification';
 import { NotificationServiceV2 } from 'src/notification/services/v2/notification.service';
 import { AdminTaskMapperV1 } from 'src/task/mappers/v1/admin-task.mapper';
+import { AdminUserServiceV1 } from 'src/user/services/v1/admin-user.service';
 
 // NOTE: not in legacy; added for the admin panel with the `admin/users` pagination shape and the v1 envelope.
 @Injectable()
@@ -36,10 +37,34 @@ export class AdminTaskServiceV1 {
     private readonly prisma: PrismaService,
     private readonly adminTaskMapper: AdminTaskMapperV1,
     private readonly notificationService: NotificationServiceV2,
+    private readonly adminUserService: AdminUserServiceV1,
   ) {}
 
   async getAdminTasks(
     params: AdminTasksParamsV1,
+  ): Promise<AdminTasksResponseV1> {
+    return await this.findAdminTasksPage(params);
+  }
+
+  // NOTE: every task the user takes part in: hosted by them personally or joined. Tasks hosted by an organization
+  // the user belongs to are the organization's, not the user's.
+  async getAdminTasksByUserId(
+    userId: string,
+    params: AdminTasksParamsV1,
+  ): Promise<AdminTasksResponseV1> {
+    await this.adminUserService.assertAdminUserExists(userId);
+
+    return await this.findAdminTasksPage(params, {
+      OR: [
+        { host: { userId } },
+        { participants: { some: { userId, deletedAt: null } } },
+      ],
+    });
+  }
+
+  private async findAdminTasksPage(
+    params: AdminTasksParamsV1,
+    userFilter?: Prisma.TaskWhereInput,
   ): Promise<AdminTasksResponseV1> {
     const {
       search,
@@ -52,6 +77,8 @@ export class AdminTaskServiceV1 {
       deletedAt: null,
       status,
       categories: category ? { has: category } : undefined,
+      // NOTE: under AND, because the search already takes the top-level OR.
+      AND: userFilter,
       OR: this.buildAdminTaskSearchFilter(search),
     };
 

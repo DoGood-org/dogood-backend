@@ -72,6 +72,22 @@ export class AdminUserServiceV1 {
     return this.userMapper.toAdminUsersResponse(users, total, page, limit);
   }
 
+  // NOTE: used by the `admin/users/:id/<items>` lists, which live in the modules that own the items.
+  async assertAdminUserExists(id: string): Promise<void> {
+    const user = await this.prisma.user.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true },
+    });
+
+    if (!user) {
+      throw new V1ApiException(
+        HttpStatus.NOT_FOUND,
+        'User not found',
+        ErrorCode.USER_NOT_FOUND,
+      );
+    }
+  }
+
   // NOTE: admins cannot change their own role, so an admin never locks themselves out by mistake. Sessions are kept:
   // the auth guards read the role from the DB on every request, so the new one applies at once.
   async updateAdminUserRole(

@@ -16,6 +16,7 @@ import { NotificationServiceV2 } from 'src/notification/services/v2/notification
 import { AdminReviewTypeV1 } from 'src/review/interfaces/review';
 import { ReviewMapperV1 } from 'src/review/mappers/v1/review.mapper';
 import { ReviewServiceV1 } from 'src/review/services/v1/review.service';
+import { AdminUserServiceV1 } from 'src/user/services/v1/admin-user.service';
 
 const reviewDelegate = (): Record<string, jest.Mock> => ({
   findFirst: jest.fn(),
@@ -43,10 +44,12 @@ describe('ReviewServiceV1', () => {
     task: { findFirst: jest.fn() },
   };
   const notificationService = { createNotification: jest.fn() };
+  const adminUserService = { assertAdminUserExists: jest.fn() };
   const service = new ReviewServiceV1(
     prisma as unknown as PrismaService,
     notificationService as unknown as NotificationServiceV2,
     new ReviewMapperV1(),
+    adminUserService as unknown as AdminUserServiceV1,
   );
   const authorId = 'author-id';
   const targetUserId = '11111111-1111-4111-8111-111111111111';
@@ -685,6 +688,86 @@ describe('ReviewServiceV1', () => {
           task: { select: { id: true, title: true, imageUrl: true } },
         },
       });
+    });
+  });
+
+  describe('getAdminReviewsByUserId', () => {
+    const authoredByUser = { authorUserId: targetUserId, deletedAt: null };
+    const authoredByOrAboutUser = {
+      AND: { OR: [{ authorUserId: targetUserId }, { targetUserId }] },
+      deletedAt: null,
+    };
+
+    beforeEach(() => {
+      adminUserService.assertAdminUserExists.mockResolvedValue(undefined);
+
+      for (const delegate of [
+        prisma.userReview,
+        prisma.organizationReview,
+        prisma.taskReview,
+        prisma.systemReview,
+      ]) {
+        delegate.findMany.mockResolvedValue([]);
+        delegate.count.mockResolvedValue(1);
+      }
+    });
+
+    it('should list and count what the user wrote in every table plus the reviews about them', async () => {
+      const result = await service.getAdminReviewsByUserId(targetUserId, {});
+
+      expect(adminUserService.assertAdminUserExists).toHaveBeenCalledWith(
+        targetUserId,
+      );
+
+      for (const [delegate, where] of [
+        [prisma.userReview, authoredByOrAboutUser],
+        [prisma.organizationReview, authoredByUser],
+        [prisma.taskReview, authoredByUser],
+        [prisma.systemReview, authoredByUser],
+      ] as const) {
+        expect(delegate.count).toHaveBeenCalledWith({ where });
+        expect(delegate.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({ where }),
+        );
+      }
+
+      expect(result.pagination.total).toBe(4);
+    });
+
+    it('should keep the user filter next to the type and the search', async () => {
+      const search = {
+        contains: 'john',
+        mode: Prisma.QueryMode.insensitive,
+      };
+
+      await service.getAdminReviewsByUserId(targetUserId, {
+        type: AdminReviewTypeV1.USER,
+        search: 'john',
+      });
+
+      expect(prisma.userReview.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            ...authoredByOrAboutUser,
+            OR: [
+              { comment: search },
+              { authorUser: { name: search } },
+              { authorOrganization: { name: search } },
+            ],
+          },
+        }),
+      );
+      expect(prisma.systemReview.count).not.toHaveBeenCalled();
+    });
+
+    it('should read nothing and pass the 404 on for a missing or deleted user', async () => {
+      const failure = new Error('user not found');
+      adminUserService.assertAdminUserExists.mockRejectedValue(failure);
+
+      await expect(
+        service.getAdminReviewsByUserId(targetUserId, {}),
+      ).rejects.toBe(failure);
+      expect(prisma.userReview.count).not.toHaveBeenCalled();
     });
   });
 

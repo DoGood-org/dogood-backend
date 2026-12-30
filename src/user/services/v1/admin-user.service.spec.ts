@@ -11,6 +11,7 @@ describe('AdminUserServiceV1', () => {
     user: {
       count: jest.fn(),
       findMany: jest.fn(),
+      findFirst: jest.fn(),
       update: jest.fn(),
     },
     task: { updateMany: jest.fn() },
@@ -225,6 +226,31 @@ describe('AdminUserServiceV1', () => {
         totalPages: 3,
         hasNextPage: false,
         hasPreviousPage: true,
+      });
+    });
+  });
+
+  describe('assertAdminUserExists', () => {
+    it('should pass for a live user', async () => {
+      prisma.user.findFirst.mockResolvedValue({ id: 'user-1' });
+
+      await expect(
+        service.assertAdminUserExists('user-1'),
+      ).resolves.toBeUndefined();
+      expect(prisma.user.findFirst).toHaveBeenCalledWith({
+        where: { id: 'user-1', deletedAt: null },
+        select: { id: true },
+      });
+    });
+
+    it('should answer 404 for a missing or deleted user', async () => {
+      prisma.user.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.assertAdminUserExists('user-1'),
+      ).rejects.toMatchObject({
+        status: HttpStatus.NOT_FOUND,
+        response: { code: ErrorCode.USER_NOT_FOUND },
       });
     });
   });

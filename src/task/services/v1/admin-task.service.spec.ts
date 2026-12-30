@@ -19,6 +19,7 @@ import {
 import { NotificationServiceV2 } from 'src/notification/services/v2/notification.service';
 import { AdminTaskMapperV1 } from 'src/task/mappers/v1/admin-task.mapper';
 import { AdminTaskServiceV1 } from 'src/task/services/v1/admin-task.service';
+import { AdminUserServiceV1 } from 'src/user/services/v1/admin-user.service';
 
 // NOTE: NotificationServiceV2 reaches TokensService through the realtime gateway; `jose` is ESM only and Jest
 // does not transform it, and the service is mocked anyway.
@@ -37,10 +38,12 @@ describe('AdminTaskServiceV1', () => {
     },
   };
   const notificationService = { createNotification: jest.fn() };
+  const adminUserService = { assertAdminUserExists: jest.fn() };
   const service = new AdminTaskServiceV1(
     prisma as unknown as PrismaService,
     new AdminTaskMapperV1(),
     notificationService as unknown as NotificationServiceV2,
+    adminUserService as unknown as AdminUserServiceV1,
   );
 
   const taskRow: AdminTaskRowV1 = {
@@ -137,6 +140,63 @@ describe('AdminTaskServiceV1', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+  });
+
+  describe('getAdminTasksByUserId', () => {
+    const userFilter = {
+      OR: [
+        { host: { userId: 'user-id' } },
+        { participants: { some: { userId: 'user-id', deletedAt: null } } },
+      ],
+    };
+
+    it('should list and count the live tasks the user hosts or has joined', async () => {
+      givenTaskPage([taskRow], 1);
+
+      const result = await service.getAdminTasksByUserId('user-id', {});
+      const [[countQuery]] = prisma.task.count.mock.calls as [
+        [{ where: unknown }],
+      ];
+
+      expect(adminUserService.assertAdminUserExists).toHaveBeenCalledWith(
+        'user-id',
+      );
+      expect(lastListQuery().where).toEqual({
+        deletedAt: null,
+        AND: userFilter,
+      });
+      expect(countQuery.where).toEqual(lastListQuery().where);
+      expect(result.data.tasks.map(({ id }) => id)).toEqual(['task-id']);
+      expect(result.pagination.total).toBe(1);
+    });
+
+    it('should keep the user filter next to the search and the other filters', async () => {
+      givenTaskPage([], 0);
+
+      await service.getAdminTasksByUserId('user-id', {
+        search: 'park',
+        status: TaskStatus.PENDING,
+        page: 2,
+        limit: 5,
+      });
+
+      expect(lastListQuery()).toMatchObject({ skip: 5, take: 5 });
+      expect(lastListQuery().where).toMatchObject({
+        status: TaskStatus.PENDING,
+        AND: userFilter,
+      });
+      expect(lastListQuery().where.OR).toHaveLength(7);
+    });
+
+    it('should read nothing and pass the 404 on for a missing or deleted user', async () => {
+      const failure = new Error('user not found');
+      adminUserService.assertAdminUserExists.mockRejectedValue(failure);
+
+      await expect(service.getAdminTasksByUserId('user-id', {})).rejects.toBe(
+        failure,
+      );
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
   });
 
   describe('getAdminTasks', () => {
