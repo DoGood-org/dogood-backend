@@ -5,6 +5,7 @@ import {
   TaskParticipantV2,
   TaskRowV2,
   TaskV2,
+  TaskWithRejectionReasonV2,
 } from 'src/task/interfaces/task';
 
 @Injectable()
@@ -47,6 +48,13 @@ export class TaskMapperV2 {
       host: this.toTaskHost(host),
       createdAt,
     };
+  }
+
+  toTaskWithRejectionReason(
+    row: TaskRowV2,
+    rejectionReason: string | null,
+  ): TaskWithRejectionReasonV2 {
+    return { ...this.toTask(row), rejectionReason };
   }
 
   toTasks(rows: TaskRowV2[]): TaskV2[] {

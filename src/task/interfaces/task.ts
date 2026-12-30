@@ -129,6 +129,17 @@ export interface TaskResponseV1 {
   data: { task: TaskV1 };
 }
 
+// NOTE: task reads are public, so the rejection reason is answered only here, to whoever may change the status.
+export interface TaskWithRejectionReasonV1 extends TaskV1 {
+  rejectionReason: string | null;
+}
+
+export interface TaskStatusResponseV1 {
+  status: 'success';
+  code: SuccessCode;
+  data: { task: TaskWithRejectionReasonV1 };
+}
+
 export interface TasksResponseV1 {
   status: 'success';
   code: SuccessCode;
@@ -207,6 +218,7 @@ export interface UpdateTaskSocketPayloadV1 {
 
 export interface UpdateTaskStatusRequestV1 {
   status: TaskStatus;
+  rejectionReason?: string | null;
 }
 
 export interface SearchTasksRequestV1 {
@@ -280,6 +292,11 @@ export interface TaskV2 {
   createdAt: Date;
 }
 
+// NOTE: see TaskWithRejectionReasonV1.
+export interface TaskWithRejectionReasonV2 extends TaskV2 {
+  rejectionReason: string | null;
+}
+
 export interface TaskParticipantRowV2 {
   createdAt: Date;
   user: {
@@ -350,6 +367,7 @@ export interface UpdateTaskRequestV2 {
 
 export interface UpdateTaskStatusRequestV2 {
   status: TaskStatus;
+  rejectionReason?: string | null;
 }
 
 export const TASKS_PAGE_LIMITS_V1 = {
@@ -371,6 +389,37 @@ export const TASK_STATUS_NOTIFICATION_TYPES: Partial<
   [TaskStatus.REJECTED]: NotificationType.TASK_REJECTED,
   [TaskStatus.CLOSED]: NotificationType.TASK_CLOSED,
 };
+
+// NOTE: the rejection reason travels in the notification metadata, so it keeps to its limits (length, no HTML tags)
+// or the notification would be refused.
+export const TASK_REJECTION_REASON_MAX_LENGTH =
+  NOTIFICATION_CONTENT_LIMITS.METADATA_VALUE_MAX_LENGTH;
+
+export const TASK_ORGANIZER_ROLES: OrganizationRole[] = [
+  OrganizationRole.ADMIN,
+  OrganizationRole.MODERATOR,
+];
+
+export interface TaskOrganizersHostRow {
+  user: { id: string; deletedAt: Date | null } | null;
+  organization: { members: { userId: string }[] } | null;
+}
+
+export interface TaskOrganizersNotificationData {
+  taskId: string;
+  taskTitle: string;
+  status: TaskStatus;
+  rejectionReason: string | null;
+  recipientIds: string[];
+}
+
+export interface TaskStatusNotificationData {
+  taskId: string;
+  taskTitle: string;
+  status: TaskStatus;
+  rejectionReason: string | null;
+  participantIds: string[];
+}
 
 // ---------- admin (v1) ----------
 
@@ -397,17 +446,8 @@ export const ADMIN_TASK_MODERATABLE_STATUSES_V1: readonly TaskStatus[] = [
   TaskStatus.REJECTED,
 ];
 
-export const ADMIN_TASK_ORGANIZATION_RECIPIENT_ROLES_V1: OrganizationRole[] = [
-  OrganizationRole.ADMIN,
-  OrganizationRole.MODERATOR,
-];
-
-// NOTE: the rejection reason travels in the notification metadata, so it keeps to its limits
-// (NOTIFICATION_CONTENT_LIMITS.METADATA_VALUE_MAX_LENGTH, no HTML tags) or the notification would be refused.
 export const ADMIN_TASK_LIMITS_V1 = {
   SEARCH_MAX_LENGTH: 100,
-  REJECTION_REASON_MAX_LENGTH:
-    NOTIFICATION_CONTENT_LIMITS.METADATA_VALUE_MAX_LENGTH,
   PAGE_SIZE_DEFAULT: 20,
   PAGE_SIZE_MAX: 20,
 } as const;
@@ -423,19 +463,6 @@ export interface AdminTasksParamsV1 {
 export interface UpdateAdminTaskStatusDataV1 {
   status: AdminTaskModerationStatusV1;
   description?: string | null;
-}
-
-export interface AdminTaskModerationHostRowV1 {
-  user: { id: string; deletedAt: Date | null } | null;
-  organization: { members: { userId: string }[] } | null;
-}
-
-export interface AdminTaskModerationNotificationDataV1 {
-  taskId: string;
-  taskTitle: string;
-  status: TaskStatus;
-  rejectionReason: string | null;
-  recipientIds: string[];
 }
 
 export interface AdminTaskHostRowV1 {

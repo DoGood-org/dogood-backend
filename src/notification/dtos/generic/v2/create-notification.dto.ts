@@ -2,11 +2,10 @@ import { NotificationType } from '@prisma/client';
 import { z } from 'zod';
 import {
   CreateNotificationV2,
+  HTML_TAG_PATTERN,
   NOTIFICATION_CONTENT_LIMITS,
   NotificationContentV2,
 } from 'src/notification/interfaces/notification';
-
-export const HTML_TAG_PATTERN = /<[^>]*>/;
 
 const htmlFreeString = (maxLength: number): z.ZodString =>
   z

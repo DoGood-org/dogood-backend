@@ -3,7 +3,7 @@ import { getAdminTasksRequestSchemaV1 } from 'src/task/dtos/requests/v1/get-admi
 import { updateAdminTaskStatusRequestSchemaV1 } from 'src/task/dtos/requests/v1/update-admin-task-status-request.dto';
 import { NOTIFICATION_CONTENT_LIMITS } from 'src/notification/interfaces/notification';
 import {
-  ADMIN_TASK_LIMITS_V1,
+  TASK_REJECTION_REASON_MAX_LENGTH,
   AdminTaskModerationStatusV1,
 } from 'src/task/interfaces/task';
 
@@ -139,7 +139,7 @@ describe('admin task request schemas', () => {
     });
 
     it('should keep the limit in step with the notification metadata', () => {
-      expect(ADMIN_TASK_LIMITS_V1.REJECTION_REASON_MAX_LENGTH).toBe(
+      expect(TASK_REJECTION_REASON_MAX_LENGTH).toBe(
         NOTIFICATION_CONTENT_LIMITS.METADATA_VALUE_MAX_LENGTH,
       );
     });

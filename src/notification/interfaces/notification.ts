@@ -96,6 +96,8 @@ export const NOTIFICATION_CONTENT_LIMITS = {
   ENTITY_TYPE_MAX_LENGTH: 50,
 } as const;
 
+export const HTML_TAG_PATTERN = /<[^>]*>/;
+
 export type NotificationTemplateParams = Record<string, string | number>;
 
 export type NotificationMetadata = Record<

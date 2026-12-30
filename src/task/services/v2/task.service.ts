@@ -4,25 +4,26 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { EntityType, Prisma, TaskStatus } from '@prisma/client';
+import { Prisma, TaskStatus } from '@prisma/client';
 import { PrismaService } from '@database/prisma.service';
 import { HostService } from 'src/host/services/host.service';
 import { GeocodingService } from 'src/location/services/geocoding.service';
 import { LocationService } from 'src/location/services/location.service';
-import { NotificationServiceV2 } from 'src/notification/services/v2/notification.service';
 import {
   CreateTaskRequestV2,
   GetTaskParticipantsRequestV2,
   GetTasksRequestV2,
-  TASK_STATUS_NOTIFICATION_TYPES,
   TaskParticipantV2,
   TaskRowV2,
   TaskSortFieldV2,
   TaskV2,
+  TaskWithRejectionReasonV2,
   UpdateTaskRequestV2,
+  UpdateTaskStatusRequestV2,
 } from 'src/task/interfaces/task';
 import { TaskMapperV2 } from 'src/task/mappers/v2/task.mapper';
 import { OrganizationAccessService } from 'src/organization/services/organization-access.service';
+import { TaskNotificationService } from 'src/task/services/task-notification.service';
 import { TaskGeoSearchService } from 'src/task/services/task-geo-search.service';
 
 @Injectable()
@@ -35,7 +36,7 @@ export class TaskServiceV2 {
     private readonly hostService: HostService,
     private readonly locationService: LocationService,
     private readonly geocodingService: GeocodingService,
-    private readonly notificationService: NotificationServiceV2,
+    private readonly taskNotificationService: TaskNotificationService,
   ) {}
 
   async getTasks(params: GetTasksRequestV2): Promise<TaskV2[]> {
@@ -298,21 +299,32 @@ export class TaskServiceV2 {
     return this.taskMapper.toTask(row);
   }
 
-  async updateTaskStatus(taskId: string, status: TaskStatus): Promise<TaskV2> {
-    const row = await this.updateTaskOrThrow(taskId, { status });
+  // NOTE: the request DTO guarantees a reason for REJECTED.
+  async updateTaskStatus(
+    taskId: string,
+    data: UpdateTaskStatusRequestV2,
+  ): Promise<TaskWithRejectionReasonV2> {
+    const { status, rejectionReason: requestedReason } = data;
+    const rejectionReason =
+      status === TaskStatus.REJECTED ? (requestedReason ?? null) : null;
+    const row = await this.updateTaskOrThrow(taskId, {
+      status,
+      rejectionReason,
+    });
     const participants = await this.prisma.taskParticipant.findMany({
       where: { taskId, deletedAt: null },
       select: { userId: true },
     });
 
-    await this.notifyParticipants(
+    await this.taskNotificationService.notifyTaskStatusChanged({
       taskId,
-      row.title,
+      taskTitle: row.title,
       status,
-      participants.map((participant) => participant.userId),
-    );
+      rejectionReason,
+      participantIds: participants.map((participant) => participant.userId),
+    });
 
-    return this.taskMapper.toTask(row);
+    return this.taskMapper.toTaskWithRejectionReason(row, rejectionReason);
   }
 
   async deleteTask(taskId: string): Promise<void> {
@@ -379,31 +391,6 @@ export class TaskServiceV2 {
       latitude,
       longitude,
     });
-  }
-
-  private async notifyParticipants(
-    taskId: string,
-    taskTitle: string,
-    status: TaskStatus,
-    participantIds: string[],
-  ): Promise<void> {
-    const type = TASK_STATUS_NOTIFICATION_TYPES[status];
-
-    if (type === undefined || participantIds.length === 0) {
-      return;
-    }
-
-    await Promise.all(
-      participantIds.map((userId) =>
-        this.notificationService.createNotification({
-          userId,
-          type,
-          relatedId: taskId,
-          entityType: EntityType.TASK,
-          params: { taskTitle },
-        }),
-      ),
-    );
   }
 
   private async findTaskIdOrThrow(taskId: string): Promise<void> {
