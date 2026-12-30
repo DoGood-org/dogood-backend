@@ -5,6 +5,7 @@ import { ErrorCode, SuccessCode } from '@shared/constants/api-codes';
 import { V1ApiException } from '@shared/exceptions/v1-api.exception';
 import { ReportMapperV1 } from 'src/report/mappers/v1/report.mapper';
 import { AdminReportServiceV1 } from 'src/report/services/v1/admin-report.service';
+import { AdminUserServiceV1 } from 'src/user/services/v1/admin-user.service';
 
 describe('AdminReportServiceV1', () => {
   const prisma = {
@@ -16,9 +17,11 @@ describe('AdminReportServiceV1', () => {
       update: jest.fn(),
     },
   };
+  const adminUserService = { assertAdminUserExists: jest.fn() };
   const service = new AdminReportServiceV1(
     prisma as unknown as PrismaService,
     new ReportMapperV1(),
+    adminUserService as unknown as AdminUserServiceV1,
   );
 
   const author = {
@@ -80,6 +83,44 @@ describe('AdminReportServiceV1', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+  });
+
+  describe('getAdminReportsByUserId', () => {
+    it('should list and count the live reports about the user and by the user', async () => {
+      givenReportPage([reportRow], 1);
+
+      const result = await service.getAdminReportsByUserId('target-id', {
+        page: 1,
+        limit: 5,
+      });
+      const [[countQuery]] = prisma.userReport.count.mock.calls as [
+        [{ where: unknown }],
+      ];
+
+      expect(adminUserService.assertAdminUserExists).toHaveBeenCalledWith(
+        'target-id',
+      );
+      expect(lastListQuery()).toMatchObject({
+        where: {
+          OR: [{ targetUserId: 'target-id' }, { authorUserId: 'target-id' }],
+          deletedAt: null,
+        },
+        skip: 0,
+        take: 5,
+      });
+      expect(countQuery.where).toEqual(lastListQuery().where);
+      expect(result.data.reports.map(({ id }) => id)).toEqual(['report-id']);
+    });
+
+    it('should read nothing and pass the 404 on for a missing or deleted user', async () => {
+      const failure = new Error('user not found');
+      adminUserService.assertAdminUserExists.mockRejectedValue(failure);
+
+      await expect(
+        service.getAdminReportsByUserId('target-id', {}),
+      ).rejects.toBe(failure);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
   });
 
   describe('getAdminUserReports', () => {

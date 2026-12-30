@@ -20,6 +20,7 @@ import {
   AdminReviewPageWindowV1,
   AdminReviewsParamsV1,
   AdminReviewsResponseV1,
+  AdminReviewTableWheresV1,
   AdminReviewWhereV1,
   PlatformReviewListItemV1,
   PlatformReviewListV1,
@@ -41,6 +42,7 @@ import {
   UpdateReviewDataV1,
 } from 'src/review/interfaces/review';
 import { ReviewMapperV1 } from 'src/review/mappers/v1/review.mapper';
+import { AdminUserServiceV1 } from 'src/user/services/v1/admin-user.service';
 
 const REVIEW_NOT_FOUND_MESSAGE = '❌ Review not found';
 const SELF_REVIEW_MESSAGE = '❌ You cannot leave a review for yourself';
@@ -70,6 +72,7 @@ export class ReviewServiceV1 {
     private readonly prisma: PrismaService,
     private readonly notificationService: NotificationServiceV2,
     private readonly reviewMapper: ReviewMapperV1,
+    private readonly adminUserService: AdminUserServiceV1,
   ) {}
 
   async createUserReview(
@@ -294,6 +297,24 @@ export class ReviewServiceV1 {
   async getAdminReviews(
     params: AdminReviewsParamsV1,
   ): Promise<AdminReviewsResponseV1> {
+    return await this.findAdminReviewsPage(params);
+  }
+
+  // NOTE: the reviews the user wrote (all four tables) and the ones about them (`UserReview` only: a review of a
+  // task they host is about the task).
+  async getAdminReviewsByUserId(
+    userId: string,
+    params: AdminReviewsParamsV1,
+  ): Promise<AdminReviewsResponseV1> {
+    await this.adminUserService.assertAdminUserExists(userId);
+
+    return await this.findAdminReviewsPage(params, userId);
+  }
+
+  private async findAdminReviewsPage(
+    params: AdminReviewsParamsV1,
+    userId?: string,
+  ): Promise<AdminReviewsResponseV1> {
     const {
       type,
       status,
@@ -305,19 +326,37 @@ export class ReviewServiceV1 {
       page = 1,
       limit = 20,
     } = params;
-    const where = this.buildAdminReviewWhere({
+    const filters = this.buildAdminReviewWhere({
       status,
       rating,
       startFrom,
       finishTo,
       search,
     });
-    const total = await this.countAdminReviews(type, where, targetId);
+    const where: AdminReviewTableWheresV1 = {
+      user: {
+        ...filters,
+        // NOTE: under AND, because the search already takes the top-level OR.
+        AND: userId
+          ? { OR: [{ authorUserId: userId }, { targetUserId: userId }] }
+          : undefined,
+        targetUserId: type === AdminReviewTypeV1.USER ? targetId : undefined,
+      },
+      organization: {
+        ...filters,
+        authorUserId: userId,
+        targetOrganizationId:
+          type === AdminReviewTypeV1.ORGANIZATION ? targetId : undefined,
+      },
+      task: { ...filters, authorUserId: userId },
+      platform: { ...filters, authorUserId: userId },
+    };
+    const total = await this.countAdminReviews(type, where);
     const skip = (page - 1) * limit;
     let reviews: AdminReviewListItemV1[] = [];
 
     if (skip < total) {
-      reviews = await this.findAdminReviews(type, where, targetId, {
+      reviews = await this.findAdminReviews(type, where, {
         skip,
         take: limit,
       });
@@ -570,64 +609,71 @@ export class ReviewServiceV1 {
 
   private async countAdminReviews(
     type: AdminReviewTypeV1 | undefined,
-    where: AdminReviewWhereV1,
-    targetId: string | undefined,
+    where: AdminReviewTableWheresV1,
   ): Promise<number> {
-    const activeWhere = { ...where, deletedAt: null };
+    const { user, organization, task, platform } = where;
 
     switch (type) {
       case AdminReviewTypeV1.USER:
         return await this.prisma.userReview.count({
-          where: { ...activeWhere, targetUserId: targetId },
+          where: { ...user, deletedAt: null },
         });
       case AdminReviewTypeV1.ORGANIZATION:
         return await this.prisma.organizationReview.count({
-          where: { ...activeWhere, targetOrganizationId: targetId },
+          where: { ...organization, deletedAt: null },
         });
       case AdminReviewTypeV1.PLATFORM:
-        return await this.prisma.systemReview.count({ where: activeWhere });
+        return await this.prisma.systemReview.count({
+          where: { ...platform, deletedAt: null },
+        });
       case undefined: {
-        const [users, organizations, tasks, platform] = await Promise.all([
-          this.prisma.userReview.count({ where: activeWhere }),
-          this.prisma.organizationReview.count({ where: activeWhere }),
-          this.prisma.taskReview.count({ where: activeWhere }),
-          this.prisma.systemReview.count({ where: activeWhere }),
+        const [users, organizations, tasks, platforms] = await Promise.all([
+          this.prisma.userReview.count({
+            where: { ...user, deletedAt: null },
+          }),
+          this.prisma.organizationReview.count({
+            where: { ...organization, deletedAt: null },
+          }),
+          this.prisma.taskReview.count({
+            where: { ...task, deletedAt: null },
+          }),
+          this.prisma.systemReview.count({
+            where: { ...platform, deletedAt: null },
+          }),
         ]);
 
-        return users + organizations + tasks + platform;
+        return users + organizations + tasks + platforms;
       }
     }
   }
 
   private async findAdminReviews(
     type: AdminReviewTypeV1 | undefined,
-    where: AdminReviewWhereV1,
-    targetId: string | undefined,
+    where: AdminReviewTableWheresV1,
     pageWindow: Required<AdminReviewPageWindowV1>,
   ): Promise<AdminReviewListItemV1[]> {
+    const { user, organization, task, platform } = where;
+
     switch (type) {
       case AdminReviewTypeV1.USER:
-        return await this.findAdminUserReviews(
-          { ...where, targetUserId: targetId },
-          pageWindow,
-        );
+        return await this.findAdminUserReviews(user, pageWindow);
       case AdminReviewTypeV1.ORGANIZATION:
         return await this.findAdminOrganizationReviews(
-          { ...where, targetOrganizationId: targetId },
+          organization,
           pageWindow,
         );
       case AdminReviewTypeV1.PLATFORM:
-        return await this.findAdminSystemReviews(where, pageWindow);
+        return await this.findAdminSystemReviews(platform, pageWindow);
       case undefined: {
         const { skip, take } = pageWindow;
         // NOTE: a page of the merged list may come from any one table, so each must give its first
         // `skip + take` rows; the page is cut only after the merge.
         const mergeWindow: AdminReviewPageWindowV1 = { take: skip + take };
         const reviewLists = await Promise.all([
-          this.findAdminUserReviews(where, mergeWindow),
-          this.findAdminOrganizationReviews(where, mergeWindow),
-          this.findAdminTaskReviews(where, mergeWindow),
-          this.findAdminSystemReviews(where, mergeWindow),
+          this.findAdminUserReviews(user, mergeWindow),
+          this.findAdminOrganizationReviews(organization, mergeWindow),
+          this.findAdminTaskReviews(task, mergeWindow),
+          this.findAdminSystemReviews(platform, mergeWindow),
         ]);
 
         // NOTE: same order as each query: createdAt desc, then id asc.

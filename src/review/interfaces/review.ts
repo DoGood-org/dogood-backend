@@ -84,6 +84,14 @@ export interface AdminReviewWhereV1 {
   OR?: AdminReviewSearchConditionV1[];
 }
 
+// NOTE: one filter per review table; the target and the user conditions differ between them.
+export interface AdminReviewTableWheresV1 {
+  user: Prisma.UserReviewWhereInput;
+  organization: Prisma.OrganizationReviewWhereInput;
+  task: Prisma.TaskReviewWhereInput;
+  platform: Prisma.SystemReviewWhereInput;
+}
+
 export interface ReviewTargetIdsV1 {
   targetUserId?: string;
   targetOrganizationId?: string;

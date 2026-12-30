@@ -4,9 +4,11 @@ import { PrismaService } from '@database/prisma.service';
 import { ErrorCode } from '@shared/constants/api-codes';
 import { V1ApiException } from '@shared/exceptions/v1-api.exception';
 import {
+  AdminUserResponseV1,
   AdminUserSortFieldV1,
   AdminUsersParamsV1,
   AdminUsersResponseV1,
+  UpdateAdminUserDataV1,
   UserDeletedResponseV1,
 } from 'src/user/interfaces/user';
 import { UserMapperV1 } from 'src/user/mappers/v1/user.mapper';
@@ -68,6 +70,72 @@ export class AdminUserServiceV1 {
     ]);
 
     return this.userMapper.toAdminUsersResponse(users, total, page, limit);
+  }
+
+  // NOTE: used by the `admin/users/:id/<items>` lists, which live in the modules that own the items.
+  async assertAdminUserExists(id: string): Promise<void> {
+    const user = await this.prisma.user.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true },
+    });
+
+    if (!user) {
+      throw new V1ApiException(
+        HttpStatus.NOT_FOUND,
+        'User not found',
+        ErrorCode.USER_NOT_FOUND,
+      );
+    }
+  }
+
+  // NOTE: admins cannot change their own role, so an admin never locks themselves out by mistake. Sessions are kept:
+  // the auth guards read the role from the DB on every request, so the new one applies at once.
+  async updateAdminUserRole(
+    id: string,
+    adminId: string,
+    data: UpdateAdminUserDataV1,
+  ): Promise<AdminUserResponseV1> {
+    const { role } = data;
+
+    if (id === adminId) {
+      throw new V1ApiException(
+        HttpStatus.FORBIDDEN,
+        'You cannot change your own role',
+        ErrorCode.FORBIDDEN,
+      );
+    }
+
+    try {
+      const user = await this.prisma.user.update({
+        where: { id, deletedAt: null },
+        data: { role },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          status: true,
+          createdAt: true,
+          userProfile: { select: { avatar: true } },
+        },
+      });
+
+      return this.userMapper.toUserRoleUpdatedResponse(user);
+    } catch (error) {
+      // NOTE: P2025 — no such user, or already deleted.
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2025'
+      ) {
+        throw new V1ApiException(
+          HttpStatus.NOT_FOUND,
+          'User not found',
+          ErrorCode.USER_NOT_FOUND,
+        );
+      }
+
+      throw error;
+    }
   }
 
   // NOTE: soft delete, unlike `DELETE /user/profile`. Hosted tasks go with the user (as there), and the refresh
