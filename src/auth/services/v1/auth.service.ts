@@ -588,13 +588,34 @@ export class AuthServiceV1 {
       return true;
     }
 
-    await this.prisma.user.update({
-      where: { id },
-      data: { status: UserStatus.ACTIVE, ban: { delete: true } },
-      select: { id: true },
-    });
+    await this.releaseExpiredBan(id);
 
     return false;
+  }
+
+  // NOTE: parallel requests all see the same expired ban. Only the one that deletes the row sets the status, so the
+  // others do not fail and a new ban made in between is never lifted.
+  private async releaseExpiredBan(userId: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      // NOTE: the same lock order as in `AdminUserBanServiceV1`, `User` before `UserBan`, or the two deadlock.
+      await tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
+
+      const { count } = await tx.userBan.deleteMany({
+        where: {
+          userId,
+          banType: { not: BlockType.PERMANENT },
+          banExpiresAt: { lt: new Date() },
+        },
+      });
+
+      if (count > 0) {
+        await tx.user.update({
+          where: { id: userId },
+          data: { status: UserStatus.ACTIVE },
+          select: { id: true },
+        });
+      }
+    });
   }
 
   // NOTE: legacy ran this global cleanup on every login: expired and revoked rows only.

@@ -2,7 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { Prisma, SiteRole } from '@prisma/client';
 import { PrismaService } from '@database/prisma.service';
 import { ErrorCode } from '@shared/constants/api-codes';
-import { MODERATOR_DELETABLE_ROLES } from '@shared/constants/site-roles';
+import { MODERATOR_MANAGEABLE_ROLES } from '@shared/constants/site-roles';
 import { AuthUser } from '@shared/decorators/user.decorator';
 import { V1ApiException } from '@shared/exceptions/v1-api.exception';
 import {
@@ -171,7 +171,7 @@ export class AdminUserServiceV1 {
           where: {
             id,
             deletedAt: null,
-            role: isAdmin ? undefined : { in: [...MODERATOR_DELETABLE_ROLES] },
+            role: isAdmin ? undefined : { in: [...MODERATOR_MANAGEABLE_ROLES] },
           },
           data: { deletedAt: now },
           select: { id: true },
@@ -218,7 +218,7 @@ export class AdminUserServiceV1 {
       );
     }
 
-    if (!MODERATOR_DELETABLE_ROLES.includes(user.role)) {
+    if (!MODERATOR_MANAGEABLE_ROLES.includes(user.role)) {
       throw new V1ApiException(
         HttpStatus.FORBIDDEN,
         'Only an admin can delete an admin or a moderator',
