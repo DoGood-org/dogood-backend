@@ -1,7 +1,5 @@
 FROM node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS base
-# NOTE: CI passes the current date, so its layer cache cannot keep outdated (vulnerable) Alpine packages for more than a day.
-ARG APK_UPGRADE_DATE=""
-RUN echo "apk upgrade ${APK_UPGRADE_DATE}" && apk upgrade --no-cache && apk add --no-cache openssl
+RUN apk upgrade --no-cache && apk add --no-cache openssl
 WORKDIR /app
 
 FROM base AS builder

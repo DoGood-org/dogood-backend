@@ -28,11 +28,6 @@ runs:
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@v4
 
-    - name: Get current date
-      id: date
-      shell: bash
-      run: echo "today=$(date -u +%F)" >> "$GITHUB_OUTPUT"
-
     - name: Build image
       uses: docker/build-push-action@v7
       with:
@@ -40,7 +35,5 @@ runs:
         file: ${{ inputs.dockerfile }}
         tags: ${{ inputs.image_name }}:${{ inputs.build_sha }}
         load: true
-        build-args: |
-          APK_UPGRADE_DATE=${{ steps.date.outputs.today }}
         cache-from: type=gha,scope=${{ inputs.cache_scope }}
         cache-to: type=gha,scope=${{ inputs.cache_scope }},mode=max
