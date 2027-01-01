@@ -26,7 +26,20 @@ export enum AdminUserSortFieldV1 {
   CREATED_AT = 'createdAt',
 }
 
+export const USER_BAN_REASON_MAX_LENGTH = 500;
+
 // ---------- request data ----------
+
+export interface BanAdminUserDataV1 {
+  banType: BlockType;
+  reason: string;
+  expiresAt?: Date | null;
+}
+
+export interface AdminUserBansParamsV1 {
+  page?: number;
+  limit?: number;
+}
 
 export interface UserLocationDataV1 {
   country?: string | null;
@@ -224,6 +237,17 @@ export interface AdminUserRowV1 {
   userProfile: { avatar: string | null } | null;
 }
 
+export interface AdminUserBanRowV1 {
+  id: string;
+  banType: BlockType;
+  banReason: string;
+  banExpiresAt: Date | null;
+  createdAt: Date;
+  unbannedAt: Date | null;
+  bannedBy: { id: string; name: string } | null;
+  unbannedBy: { id: string; name: string } | null;
+}
+
 // ---------- legacy response shapes ----------
 
 export interface UserProfileV1 {
@@ -385,6 +409,28 @@ export interface AdminUsersResponseV1 extends UserResponseV1<{
 }
 
 export type AdminUserResponseV1 = UserResponseV1<{ user: AdminUserV1 }>;
+
+export interface AdminUserBanV1 {
+  id: string;
+  banType: BlockType;
+  banReason: string;
+  banExpiresAt: Date | null;
+  bannedAt: Date;
+  bannedBy: { id: string; name: string } | null;
+  unbannedAt: Date | null;
+  unbannedBy: { id: string; name: string } | null;
+}
+
+export type AdminUserBannedResponseV1 = UserResponseV1<{
+  user: AdminUserV1;
+  ban: AdminUserBanV1;
+}>;
+
+export interface AdminUserBansResponseV1 extends UserResponseV1<{
+  bans: AdminUserBanV1[];
+}> {
+  pagination: AdminUsersPaginationV1;
+}
 
 export interface UserResponseV1<T> {
   status: 'success';

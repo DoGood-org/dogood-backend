@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { SuccessCode } from '@shared/constants/api-codes';
 import {
+  AdminUserBannedResponseV1,
+  AdminUserBanRowV1,
+  AdminUserBansResponseV1,
+  AdminUserBanV1,
   AdminUserResponseV1,
   AdminUserRowV1,
   AdminUsersResponseV1,
@@ -202,6 +206,71 @@ export class UserMapperV1 {
       { user: this.toAdminUser(row) },
       SuccessCode.USER_ROLE_UPDATED,
     );
+  }
+
+  toAdminUserBannedResponse(
+    userRow: AdminUserRowV1,
+    banRow: AdminUserBanRowV1,
+  ): AdminUserBannedResponseV1 {
+    return this.toUserResponse(
+      { user: this.toAdminUser(userRow), ban: this.toAdminUserBan(banRow) },
+      SuccessCode.USER_BANNED,
+    );
+  }
+
+  toUserUnbannedResponse(row: AdminUserRowV1): AdminUserResponseV1 {
+    return this.toUserResponse(
+      { user: this.toAdminUser(row) },
+      SuccessCode.USER_UNBANNED,
+    );
+  }
+
+  toAdminUserBansResponse(
+    rows: AdminUserBanRowV1[],
+    total: number,
+    page: number,
+    limit: number,
+  ): AdminUserBansResponseV1 {
+    const totalPages = Math.ceil(total / limit);
+
+    return {
+      ...this.toUserResponse(
+        { bans: rows.map((row) => this.toAdminUserBan(row)) },
+        SuccessCode.USER_BANS_RETRIEVED,
+      ),
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1,
+      },
+    };
+  }
+
+  toAdminUserBan(row: AdminUserBanRowV1): AdminUserBanV1 {
+    const {
+      id,
+      banType,
+      banReason,
+      banExpiresAt,
+      createdAt,
+      bannedBy,
+      unbannedAt,
+      unbannedBy,
+    } = row;
+
+    return {
+      id,
+      banType,
+      banReason,
+      banExpiresAt,
+      bannedAt: createdAt,
+      bannedBy,
+      unbannedAt,
+      unbannedBy,
+    };
   }
 
   toAdminUser(row: AdminUserRowV1): AdminUserV1 {

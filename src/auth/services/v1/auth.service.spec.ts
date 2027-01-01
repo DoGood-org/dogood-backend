@@ -40,6 +40,7 @@ describe('AuthServiceV1', () => {
       create: jest.fn(),
       update: jest.fn(),
     },
+    userBan: { deleteMany: jest.fn() },
     userSettings: { create: jest.fn() },
     refreshToken: {
       create: jest.fn(),
@@ -47,6 +48,7 @@ describe('AuthServiceV1', () => {
       updateMany: jest.fn(),
       deleteMany: jest.fn(),
     },
+    $queryRaw: jest.fn(),
     $transaction: jest.fn(),
   };
   const tokensService = {
@@ -104,9 +106,25 @@ describe('AuthServiceV1', () => {
     });
   };
 
+  const expectExpiredBanReleased = (): void => {
+    expect(prisma.userBan.deleteMany).toHaveBeenCalledWith({
+      where: {
+        userId: 'user-1',
+        banType: { not: BlockType.PERMANENT },
+        banExpiresAt: { lt: now },
+      },
+    });
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: 'user-1' },
+      data: { status: UserStatus.ACTIVE },
+      select: { id: true },
+    });
+  };
+
   beforeEach(() => {
     jest.resetAllMocks();
     jest.useFakeTimers({ now });
+    prisma.userBan.deleteMany.mockResolvedValue({ count: 1 });
     prisma.$transaction.mockImplementation(
       (callback: (tx: typeof prisma) => Promise<unknown>) => callback(prisma),
     );
@@ -353,11 +371,7 @@ describe('AuthServiceV1', () => {
 
       const result = await service.login(loginData, client);
 
-      expect(prisma.user.update).toHaveBeenCalledWith({
-        where: { id: 'user-1' },
-        data: { status: UserStatus.ACTIVE, ban: { delete: true } },
-        select: { id: true },
-      });
+      expectExpiredBanReleased();
       expect(result.session.accessToken).toBe('access-2');
     });
 
@@ -772,11 +786,19 @@ describe('AuthServiceV1', () => {
         status: UserStatus.ACTIVE,
         ban: null,
       });
-      expect(prisma.user.update).toHaveBeenCalledWith({
-        where: { id: 'user-1' },
-        data: { status: UserStatus.ACTIVE, ban: { delete: true } },
-        select: { id: true },
+      expectExpiredBanReleased();
+    });
+
+    it('should pass without touching the status when a parallel request released the ban first', async () => {
+      prisma.user.findFirst.mockResolvedValue(bannedUser);
+      prisma.userBan.deleteMany.mockResolvedValue({ count: 0 });
+
+      await expect(service.findAuthUser('user-1')).resolves.toEqual({
+        ...authUser,
+        status: UserStatus.ACTIVE,
+        ban: null,
       });
+      expect(prisma.user.update).not.toHaveBeenCalled();
     });
 
     it('should keep a live temporary ban', async () => {
@@ -992,11 +1014,7 @@ describe('AuthServiceV1', () => {
 
       const result = await service.refreshTokens('refresh-1', client);
 
-      expect(prisma.user.update).toHaveBeenCalledWith({
-        where: { id: 'user-1' },
-        data: { status: UserStatus.ACTIVE, ban: { delete: true } },
-        select: { id: true },
-      });
+      expectExpiredBanReleased();
       expect(result.session).not.toBeNull();
     });
 

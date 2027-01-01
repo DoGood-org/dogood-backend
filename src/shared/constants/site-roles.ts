@@ -12,7 +12,7 @@ export const SITE_SUPPORT_ROLES: readonly string[] = [
   SiteRole.SUPPORT,
 ];
 
-export const MODERATOR_DELETABLE_ROLES: readonly SiteRole[] = [
+export const MODERATOR_MANAGEABLE_ROLES: readonly SiteRole[] = [
   SiteRole.USER,
   SiteRole.SUPPORT,
 ];
